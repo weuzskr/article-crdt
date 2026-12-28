@@ -15,6 +15,8 @@
 \hypersetup{hidelinks,pdftitle={Framework de réplication multi-maître avec stratégie hybride de résolution de conflits},pdfauthor={Ousmane Sankhare}}
 \setlength{\emergencystretch}{2em}
 \usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
 \usepackage{fancyhdr}
 \pagestyle{fancy}
 \fancyhf{}
@@ -45,6 +47,7 @@
   \end{titlepage}
 }
 \makeatother
+\newcommand{\englishtitle}{Multi-Master Replication Framework with a Hybrid Conflict Resolution Strategy}
 \title{Framework de réplication multi-maître avec stratégie hybride de résolution de conflits}
 \author{Ousmane Sankhare}
 \date{Décembre 2026}
@@ -73,6 +76,9 @@ concurrents, causalité, CRDT, simulation.
 \begin{center}
 \begin{minipage}{0.87\textwidth}
 \small
+\noindent\textbf{Title.} \englishtitle
+
+\smallskip
 \noindent\textbf{Abstract.}
 Multi-master replication keeps writes available on several replicas, at the
 cost of conflicts when updates are concurrent. We study a mechanism that
@@ -135,6 +141,12 @@ La convergence indique que les répliques finissent par présenter un état
 compatible après livraison des mises à jour. Elle ne garantit pas à elle
 seule que toutes les intentions des utilisateurs ont été préservées.
 
+Ce choix relève du compromis entre cohérence, disponibilité et tolérance
+aux partitions \cite{gilbert2002brewer}. La cohérence à terme en est une
+réponse courante dans les systèmes à grande échelle
+\cite{vogels2009eventually}. Bailis et Ghodsi en recensent les limites
+et les extensions \cite{bailis2013eventual}.
+
 Dans Bayou, les écritures comportent des tests de dépendance et des procédures
 de fusion propres à l'application \cite{terry1995managing}. Cette approche
 montre l'intérêt d'une interprétation des conflits fondée sur le domaine.
@@ -143,6 +155,14 @@ l'application \cite{decandia2007dynamo}. La proposition étudiée reprend ces
 principes de délégation et de conservation des versions. Son objet est
 l'organisation explicite du choix entre plusieurs méthodes selon les
 métadonnées d'une clé.
+
+Cassandra associe un horodatage à chaque valeur de colonne et illustre
+un arbitrage par ordre temporel \cite{lakshman2010cassandra}. La
+propagation entre répliques peut reposer sur des échanges épidémiques
+\cite{demers1987epidemic}. Bayou organise ces échanges par paires de
+répliques à partir de journaux d'écritures \cite{petersen1997flexible}.
+Les campagnes présentées ici utilisent une diffusion directe vers tous
+les pairs.
 
 \subsection{Ordre temporel et causalité}
 LWW, pour \textit{Last Write Wins}, retient la valeur associée au plus grand
@@ -159,10 +179,22 @@ information ne fournit pas, à elle seule, une règle métier pour départager
 deux valeurs. Le coût de représentation dépend du nombre de composantes
 \cite{charronbost1991concerning}.
 
+Les vecteurs de versions ont été introduits pour détecter les incohérences
+mutuelles entre copies d'une même donnée \cite{parker1983detection}.
+Les vecteurs de versions à points en proposent une variante dont la taille
+dépend du nombre de serveurs de réplication plutôt que du nombre de clients
+\cite{preguica2010dotted}.
+
 Les horloges hybrides logiques associent une composante physique et une
 composante logique \cite{kulkarni2014logical}. Elles offrent un ordre utile
 pour les événements qui propagent correctement leur contexte. Elles ne
 permettent pas de déduire la concurrence à partir du seul ordre des valeurs.
+Spanner borne l'incertitude des horloges physiques et attend l'écoulement
+de cette borne avant de valider une transaction \cite{corbett2013spanner}.
+Cette approche suppose une infrastructure d'horloges que notre modèle ne
+postule pas. COPS assure une cohérence causale avec convergence. Il
+applique par défaut la règle du dernier écrivain et accepte des fonctions
+de traitement fournies par l'application \cite{lloyd2011cops}.
 
 \subsection{Types fusionnables}
 Les CRDT définissent des structures dont les règles de mise à jour ou de
@@ -171,6 +203,10 @@ fusion permettent la convergence sous des hypothèses précises de livraison
 conserver des contributions par origine. Un ensemble répliqué peut représenter
 les ajouts et les suppressions avec les métadonnées nécessaires. La sémantique
 de fusion doit correspondre au type et aux opérations autorisées.
+Burckhardt et ses coauteurs proposent un cadre de spécification de ces
+types et établissent des bornes inférieures sur leurs métadonnées
+\cite{burckhardt2014replicated}. Cure combine des CRDT avec une cohérence
+causale et des transactions hautement disponibles \cite{akkoorath2016cure}.
 
 Les CRDT à état différentiel réduisent la quantité de données propagées dans
 certains cas \cite{almeida2018delta}. Des structures plus riches, comme les
@@ -199,6 +235,22 @@ peuvent préserver un invariant sans coordination \cite{bailis2015coord}.
 Indigo s'appuie sur des invariants déclarés et propose des mécanismes
 de prévention ou de réparation des violations \cite{balegas2015indigo}.
 Ces travaux motivent une sélection sensible à la sémantique applicative.
+
+D'autres travaux choisissent le niveau de cohérence selon la donnée ou
+selon l'opération. Le rationnement de la cohérence répartit les données
+en catégories et réserve la cohérence forte à celles dont l'incohérence
+est coûteuse \cite{kraska2009rationing}. Pileus laisse l'application
+déclarer des accords de niveau de service portant sur la cohérence, et
+sélectionne à la lecture la garantie qu'il peut fournir
+\cite{terry2013pileus}. Quelea associe à chaque opération un contrat
+déclaratif et en déduit le niveau de cohérence demandé au système de
+stockage \cite{sivaramakrishnan2015quelea}. Gotsman et ses coauteurs
+fournissent une règle de preuve pour vérifier qu'un choix de cohérence
+préserve des invariants d'intégrité \cite{gotsman2016cause}. Ces approches
+sélectionnent une garantie de cohérence. La politique étudiée ici
+sélectionne une méthode de résolution après détection d'une concurrence,
+sans modifier le niveau de coordination. Le rationnement de la cohérence
+est le précédent le plus proche de notre classification par clé.
 
 Notre politique choisit une méthode de traitement des versions par clé.
 Elle ne détermine pas automatiquement si une opération est
@@ -289,7 +341,47 @@ réception. Le détecteur compare les versions disponibles. Le gestionnaire
 de métadonnées fournit les propriétés de la clé. Le moteur hybride choisit
 une méthode lorsque plusieurs versions concurrentes nécessitent une décision.
 Le stockage conserve la version courante et, lorsque la politique le prévoit,
-les versions divergentes.
+les versions divergentes. La figure~\ref{fig:archi} situe ces composants
+dans une réplique.
+
+\begin{figure}[htbp]
+\centering
+\renewcommand{\baselinestretch}{1}\small
+\begin{tikzpicture}[
+  >={Stealth[length=2.2mm]},
+  comp/.style={draw, rounded corners=2pt, align=center, minimum height=1.05cm,
+               text width=3.3cm, fill=black!4},
+  ext/.style={draw, dashed, rounded corners=2pt, align=center,
+              minimum height=1.05cm, text width=2.5cm},
+  lab/.style={font=\footnotesize, align=center, inner sep=1.5pt}]
+  \node[comp] (rm) at (0,0) {Gestionnaire\\de réplication};
+  \node[comp] (det) at (0,-2.6) {Détecteur\\de conflits};
+  \node[comp] (meta) at (6.0,0) {Gestionnaire\\de métadonnées};
+  \node[comp, minimum height=2.5cm] (eng) at (6.0,-3.3)
+    {\textbf{Moteur hybride}\\[2pt]
+     1. règle métier\\ 2. fusion CRDT\\ 3. vecteurs\\ 4. LWW};
+  \node[comp, text width=7.4cm] (sto) at (3.0,-6.3)
+    {Stockage\\version courante, versions divergentes};
+  \node[draw, dotted, thick, rounded corners=4pt, inner sep=9pt,
+        fit=(rm)(det)(meta)(eng)(sto)] (rep) {};
+  \node[lab, anchor=south east] at (rep.north east) {Réplique};
+  \node[ext] (app) at (-4.9,0) {Application};
+  \node[ext] (peers) at (0,2.3) {Autres\\répliques};
+  \draw[<->] (peers) -- node[lab, right] {opérations} (rm);
+  \draw[->] (app) -- node[lab, above] {écriture} (rm);
+  \draw[->] (rm) -- node[lab, right] {version reçue} (det);
+  \draw[->] (det) -- node[lab, above] {concurrente} (det -| eng.west);
+  \draw[->] (meta) -- node[lab, right] {$m(k)$} (eng);
+  \draw[->] (det.south) -- node[lab, right] {antérieure ou\\postérieure} (det.south |- sto.north);
+  \draw[->] (eng.south) -- node[lab, left] {décision} (eng.south |- sto.north);
+  \draw[->] (sto.south) -- ++(0,-0.55) -| node[lab, pos=0.25, below]
+    {lecture, versions signalées} (app.south);
+\end{tikzpicture}
+\caption{Composants d'une réplique et parcours d'une version reçue. Le moteur
+hybride n'intervient que pour les versions concurrentes, et applique les
+quatre branches dans l'ordre indiqué.}
+\label{fig:archi}
+\end{figure}
 
 Une écriture locale est associée au contexte connu de la réplique puis
 propagée. À la réception, le système examine si la version reçue est
@@ -1112,20 +1204,59 @@ signalées et à étudier des règles métiers plus complexes.
 
 \begin{thebibliography}{99}
 
+\bibitem{akkoorath2016cure}
+D.~D. Akkoorath, A.~Z. Tomsic, M.~Bravo, Z.~Li, T.~Crain, A.~Bieniusa, N.~Preguiça et M.~Shapiro.
+\newblock Cure: Strong Semantics Meets High Availability and Low Latency.
+\newblock Dans \textit{Proceedings of the 36th IEEE International Conference on Distributed Computing Systems (ICDCS)}, pages 405--414, 2016.
+
 \bibitem{almeida2018delta}
 P.~S. Almeida, A.~Shoker et C.~Baquero.
 \newblock Delta State Replicated Data Types.
 \newblock \textit{Journal of Parallel and Distributed Computing}, 111:162--173, 2018.
+
+\bibitem{bailis2013eventual}
+P.~Bailis et A.~Ghodsi.
+\newblock Eventual Consistency Today: Limitations, Extensions, and Beyond.
+\newblock \textit{ACM Queue}, 11(3):20--32, 2013.
+
+\bibitem{bailis2015coord}
+P.~Bailis, A.~Fekete, M.~J. Franklin, A.~Ghodsi, J.~M. Hellerstein
+et I.~Stoica.
+\newblock Coordination Avoidance in Database Systems.
+\newblock \textit{Proceedings of the VLDB Endowment}, 8(3):185--196, 2015.
+\newblock \url{https://doi.org/10.14778/2735508.2735509}.
+
+\bibitem{balegas2015indigo}
+V.~Balegas, S.~Duarte, C.~Ferreira, R.~Rodrigues, N.~Preguiça,
+M.~Najafzadeh et M.~Shapiro.
+\newblock Putting Consistency Back into Eventual Consistency.
+\newblock \textit{Proceedings of EuroSys}, 2015.
+\newblock \url{https://doi.org/10.1145/2741948.2741972}.
+
+\bibitem{burckhardt2014replicated}
+S.~Burckhardt, A.~Gotsman, H.~Yang et M.~Zawirski.
+\newblock Replicated Data Types: Specification, Verification, Optimality.
+\newblock Dans \textit{Proceedings of the 41st ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL)}, pages 271--284, 2014.
 
 \bibitem{charronbost1991concerning}
 B.~Charron-Bost.
 \newblock Concerning the Size of Logical Clocks in Distributed Systems.
 \newblock \textit{Information Processing Letters}, 39(1):11--16, 1991.
 
+\bibitem{corbett2013spanner}
+J.~C. Corbett, J.~Dean, M.~Epstein \textit{et al.}
+\newblock Spanner: Google's Globally Distributed Database.
+\newblock \textit{ACM Transactions on Computer Systems}, 31(3):8:1--8:22, 2013.
+
 \bibitem{decandia2007dynamo}
 G.~DeCandia, D.~Hastorun, M.~Jampani \textit{et al.}
 \newblock Dynamo: Amazon's Highly Available Key-value Store.
 \newblock Dans \textit{Proceedings of the 21st ACM Symposium on Operating Systems Principles (SOSP)}, pages 205--220, 2007.
+
+\bibitem{demers1987epidemic}
+A.~Demers, D.~Greene, C.~Hauser, W.~Irish, J.~Larson, S.~Shenker, H.~Sturgis, D.~Swinehart et D.~Terry.
+\newblock Epidemic Algorithms for Replicated Database Maintenance.
+\newblock Dans \textit{Proceedings of the 6th Annual ACM Symposium on Principles of Distributed Computing (PODC)}, pages 1--12, 1987.
 
 \bibitem{ellis1989concurrency}
 C.~A. Ellis et S.~J. Gibbs.
@@ -1137,25 +1268,71 @@ C.~J. Fidge.
 \newblock Timestamps in Message-Passing Systems That Preserve the Partial Ordering.
 \newblock Dans \textit{Proceedings of the 11th Australian Computer Science Conference}, pages 56--66, 1988.
 
+\bibitem{gilbert2002brewer}
+S.~Gilbert et N.~Lynch.
+\newblock Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services.
+\newblock \textit{ACM SIGACT News}, 33(2):51--59, 2002.
+
+\bibitem{gotsman2016cause}
+A.~Gotsman, H.~Yang, C.~Ferreira, M.~Najafzadeh et M.~Shapiro.
+\newblock 'Cause I'm Strong Enough: Reasoning about Consistency Choices in Distributed Systems.
+\newblock Dans \textit{Proceedings of the 43rd ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL)}, pages 371--384, 2016.
+
 \bibitem{kleppmann2017json}
 M.~Kleppmann et A.~R. Beresford.
 \newblock A Conflict-Free Replicated JSON Datatype.
 \newblock \textit{IEEE Transactions on Parallel and Distributed Systems}, 28(10):2733--2746, 2017.
+
+\bibitem{kraska2009rationing}
+T.~Kraska, M.~Hentschel, G.~Alonso et D.~Kossmann.
+\newblock Consistency Rationing in the Cloud: Pay only when it matters.
+\newblock \textit{Proceedings of the VLDB Endowment}, 2(1):253--264, 2009.
 
 \bibitem{kulkarni2014logical}
 S.~S. Kulkarni, M.~Demirbas, D.~Madeppa, B.~Avva et M.~Leone.
 \newblock Logical Physical Clocks and Consistent Snapshotting in Globally Distributed Databases.
 \newblock Dans \textit{Principles of Distributed Systems (OPODIS)}, LNCS 8878, pages 17--32, 2014.
 
+\bibitem{lakshman2010cassandra}
+A.~Lakshman et P.~Malik.
+\newblock Cassandra: A Decentralized Structured Storage System.
+\newblock \textit{ACM SIGOPS Operating Systems Review}, 44(2):35--40, 2010.
+
 \bibitem{lamport1978time}
 L.~Lamport.
 \newblock Time, Clocks, and the Ordering of Events in a Distributed System.
 \newblock \textit{Communications of the ACM}, 21(7):558--565, 1978.
 
+\bibitem{li2012redblue}
+C.~Li, D.~Porto, A.~Clement, J.~Gehrke, N.~Preguiça et R.~Rodrigues.
+\newblock Making Geo-Replicated Systems Fast as Possible, Consistent when Necessary.
+\newblock \textit{Proceedings of OSDI}, pages 265--278, 2012.
+\newblock \url{https://www.usenix.org/conference/osdi12/technical-sessions/presentation/li}.
+
+\bibitem{lloyd2011cops}
+W.~Lloyd, M.~J. Freedman, M.~Kaminsky et D.~G. Andersen.
+\newblock Don't Settle for Eventual: Scalable Causal Consistency for Wide-Area Storage with COPS.
+\newblock Dans \textit{Proceedings of the 23rd ACM Symposium on Operating Systems Principles (SOSP)}, pages 401--416, 2011.
+
 \bibitem{mattern1989virtual}
 F.~Mattern.
 \newblock Virtual Time and Global States of Distributed Systems.
 \newblock Dans \textit{Parallel and Distributed Algorithms}, pages 215--226. North-Holland, 1989.
+
+\bibitem{parker1983detection}
+D.~S. Parker, G.~J. Popek, G.~Rudisin \textit{et al.}
+\newblock Detection of Mutual Inconsistency in Distributed Systems.
+\newblock \textit{IEEE Transactions on Software Engineering}, SE-9(3):240--247, 1983.
+
+\bibitem{petersen1997flexible}
+K.~Petersen, M.~J. Spreitzer, D.~B. Terry, M.~M. Theimer et A.~J. Demers.
+\newblock Flexible Update Propagation for Weakly Consistent Replication.
+\newblock Dans \textit{Proceedings of the 16th ACM Symposium on Operating Systems Principles (SOSP)}, pages 288--301, 1997.
+
+\bibitem{preguica2010dotted}
+N.~Preguiça, C.~Baquero, P.~S. Almeida, V.~Fonte et R.~Gonçalves.
+\newblock Dotted Version Vectors: Logical Clocks for Optimistic Replication.
+\newblock Prépublication arXiv:1011.5808, 2010.
 
 \bibitem{saito2005optimistic}
 Y.~Saito et M.~Shapiro.
@@ -1172,6 +1349,11 @@ M.~Shapiro, N.~Preguiça, C.~Baquero et M.~Zawirski.
 \newblock Conflict-Free Replicated Data Types.
 \newblock Dans \textit{Proceedings of the 13th International Symposium on Stabilization, Safety, and Security of Distributed Systems (SSS)}, LNCS 6976, pages 386--400. Springer, 2011.
 
+\bibitem{sivaramakrishnan2015quelea}
+K.~C. Sivaramakrishnan, G.~Kaki et S.~Jagannathan.
+\newblock Declarative Programming over Eventually Consistent Data Stores.
+\newblock Dans \textit{Proceedings of the 36th ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI)}, pages 413--424, 2015.
+
 \bibitem{sun1998operational}
 C.~Sun et C.~Ellis.
 \newblock Operational Transformation in Real-Time Group Editors: Issues, Algorithms, and Achievements.
@@ -1182,25 +1364,15 @@ D.~B. Terry, M.~M. Theimer, K.~Petersen, A.~J. Demers, M.~J. Spreitzer et C.~H. 
 \newblock Managing Update Conflicts in Bayou, a Weakly Connected Replicated Storage System.
 \newblock Dans \textit{Proceedings of the 15th ACM Symposium on Operating Systems Principles (SOSP)}, pages 172--182, 1995.
 
-\bibitem{bailis2015coord}
-P.~Bailis, A.~Fekete, M.~J. Franklin, A.~Ghodsi, J.~M. Hellerstein
-et I.~Stoica.
-\newblock Coordination Avoidance in Database Systems.
-\newblock \textit{Proceedings of the VLDB Endowment}, 8(3):185--196, 2015.
-\newblock \url{https://doi.org/10.14778/2735508.2735509}.
+\bibitem{terry2013pileus}
+D.~B. Terry, V.~Prabhakaran, R.~Kotla, M.~Balakrishnan, M.~K. Aguilera et H.~Abu-Libdeh.
+\newblock Consistency-Based Service Level Agreements for Cloud Storage.
+\newblock Dans \textit{Proceedings of the 24th ACM Symposium on Operating Systems Principles (SOSP)}, pages 309--324, 2013.
 
-\bibitem{balegas2015indigo}
-V.~Balegas, S.~Duarte, C.~Ferreira, R.~Rodrigues, N.~Preguiça,
-M.~Najafzadeh et M.~Shapiro.
-\newblock Putting Consistency Back into Eventual Consistency.
-\newblock \textit{Proceedings of EuroSys}, 2015.
-\newblock \url{https://doi.org/10.1145/2741948.2741972}.
-
-\bibitem{li2012redblue}
-C.~Li, D.~Porto, A.~Clement, J.~Gehrke, N.~Preguiça et R.~Rodrigues.
-\newblock Making Geo-Replicated Systems Fast as Possible, Consistent when Necessary.
-\newblock \textit{Proceedings of OSDI}, pages 265--278, 2012.
-\newblock \url{https://www.usenix.org/conference/osdi12/technical-sessions/presentation/li}.
+\bibitem{vogels2009eventually}
+W.~Vogels.
+\newblock Eventually Consistent.
+\newblock \textit{Communications of the ACM}, 52(1):40--44, 2009.
 
 \end{thebibliography}
 \end{document}
