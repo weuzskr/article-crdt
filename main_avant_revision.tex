@@ -1,0 +1,2672 @@
+%======================================================================
+%  Framework de réplication multi-maître avec stratégie hybride
+%  de résolution de conflits
+%  Auteur : Ousmane Sankhare — UCAD / EDMI
+%
+%  COMPILATION :  pdflatex main.tex   (à lancer DEUX fois afin que la
+%                 table des matières et les références croisées
+%                 \ref/\cite soient correctement résolues)
+%======================================================================
+\documentclass[12pt,a4paper]{article}
+
+% ---------------------- Encodage et langue ---------------------------
+% Le bloc ci-dessous rend le document compilable indifféremment avec
+% pdfLaTeX, XeLaTeX ou LuaLaTeX (les caractères accentués et la ligature
+% « œ » sont correctement rendus dans les trois cas).
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+  \usepackage{textcomp}
+\else
+  \usepackage{fontspec} % police par défaut : Latin Modern (Unicode)
+\fi
+\usepackage[english,french]{babel} % langue principale : français (dernière option)
+
+% ---------------------- Mathématiques --------------------------------
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+
+% ---------------------- Tableaux et figures --------------------------
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{shapes, arrows, positioning, fit, backgrounds, calc}
+\usepackage[font=small,labelfont=bf]{caption}
+
+% ---------------------- Algorithmes ----------------------------------
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\floatname{algorithm}{Algorithme}
+\renewcommand{\algorithmicrequire}{\textbf{Entrées :}}
+\renewcommand{\algorithmicensure}{\textbf{Sorties :}}
+\providecommand{\algorithmicreturn}{\textbf{return}}
+\renewcommand{\algorithmicreturn}{\textbf{retourner}}
+% babel réinitialise certains noms : on les francise après son chargement
+\AtBeginDocument{%
+  \renewcommand{\listalgorithmname}{Liste des algorithmes}%
+  \renewcommand{\lstlistlistingname}{Liste des listings}%
+}
+
+% ---------------------- Code source ----------------------------------
+\usepackage{xcolor}
+\usepackage{listings}
+\definecolor{codegray}{gray}{0.95}
+\definecolor{codekw}{rgb}{0.13,0.29,0.53}
+\definecolor{codecom}{rgb}{0.25,0.50,0.25}
+\definecolor{codestr}{rgb}{0.64,0.08,0.08}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecom}\itshape,
+  stringstyle=\color{codestr},
+  backgroundcolor=\color{codegray},
+  frame=single,
+  rulecolor=\color{black!30},
+  numbers=left,
+  numberstyle=\tiny\color{black!50},
+  numbersep=6pt,
+  showstringspaces=false,
+  breaklines=true,
+  breakatwhitespace=true,
+  tabsize=4,
+  captionpos=b,
+  xleftmargin=1.5em,
+  framexleftmargin=1.5em,
+  extendedchars=true,
+}
+% La table « literate » n'est nécessaire qu'avec pdfLaTeX : XeLaTeX et
+% LuaLaTeX rendent nativement les caractères Unicode des listings.
+\ifPDFTeX
+\lstset{
+  literate=%
+    {é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {ë}{{\"e}}1
+    {à}{{\`a}}1 {â}{{\^a}}1 {ä}{{\"a}}1
+    {î}{{\^i}}1 {ï}{{\"i}}1
+    {ô}{{\^o}}1 {ö}{{\"o}}1
+    {ù}{{\`u}}1 {û}{{\^u}}1 {ü}{{\"u}}1
+    {ç}{{\c c}}1 {œ}{{\oe}}1 {æ}{{\ae}}1
+    {É}{{\'E}}1 {È}{{\`E}}1 {Ê}{{\^E}}1 {À}{{\`A}}1
+    {Ô}{{\^O}}1 {Û}{{\^U}}1 {Ç}{{\c C}}1 {Œ}{{\OE}}1
+    {°}{{\textdegree}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1
+}
+\fi
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\lstlistlistingname}{Liste des listings}
+
+% ---------------------- Typographie fine ------------------------------
+\usepackage{microtype}
+\emergencystretch=1.2em % évite les débordements dans la marge
+
+% ---------------------- Table des matières ----------------------------
+\usepackage{tocloft}
+\setlength{\cftsecnumwidth}{2.8em}
+\setlength{\cftsubsecnumwidth}{3.4em}
+\setlength{\cftsubsubsecnumwidth}{4.2em}
+
+% ---------------------- Mise en page ---------------------------------
+\usepackage{geometry}
+\geometry{top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+
+% ---------------------- Liens hypertextes (à charger en dernier) -----
+\usepackage[
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue,
+  pdfauthor={Ousmane Sankhare},
+  pdftitle={Framework de replication multi-maitre avec strategie hybride de resolution de conflits}
+]{hyperref}
+
+% Configuration des en-têtes et pieds de page
+\pagestyle{fancy}
+\fancyhf{} % Supprime tous les en-têtes/pieds par défaut
+
+% Pied de page
+\fancyfoot[C]{\thepage}  % Numéro de page centré
+\fancyfoot[L]{\small Université Cheikh Anta Diop de Dakar}
+\fancyfoot[R]{\small EDMI -- Juin 2026}
+
+% En-tête (optionnel, peut être vide)
+\fancyhead[C]{}
+
+% Redéfinition de la ligne d'en-tête (pour l'enlever ou la personnaliser)
+\renewcommand{\headrulewidth}{0pt}
+
+% ===== NUMÉROTATION ROMAINE POUR LES SECTIONS =====
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
+
+% Page de garde personnalisée
+\makeatletter
+\def\maketitle{%
+  \begin{titlepage}
+    \centering
+    
+    % Logo UCAD
+    \IfFileExists{logo/logo-ucad.png}{%
+      \includegraphics[width=0.25\textwidth]{logo/logo-ucad.png}\\[0.5cm]
+    }{}
+
+    {\large \textbf{UNIVERSITÉ CHEIKH ANTA DIOP DE DAKAR}}\\[0.3cm]
+    {\large \textbf{ÉCOLE DOCTORALE MATHÉMATIQUES ET INFORMATIQUE (EDMI)}}\\[0.3cm]
+    \rule{0.8\textwidth}{0.5pt}\\[0.5cm]
+    
+    {\Large \textbf{ARTICLE SCIENTIFIQUE}}\\[1cm]
+    
+    {\Huge \textbf{\@title}}\\[1cm]
+    
+    {\Large \textbf{\@author}}\\[0.3cm]
+    {\large \@date}\\[1.5cm]
+    
+    \vfill
+    
+    \begin{minipage}{0.85\textwidth}
+    \small
+    \textit{L'École Doctorale Mathématique et Informatique (EDMI) est un organe de l'Université Cheikh Anta Diop de Dakar qui a pour mission de former des docteurs en Mathématiques, en Informatique et dans les domaines connexes.}
+    \end{minipage}
+    
+  \end{titlepage}
+  \newpage
+}
+\makeatother
+
+% Titre et auteur
+\title{Framework de réplication multi-maître avec stratégie hybride de résolution de conflits}
+\author{Ousmane Sankhare}
+\date{Juin 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent
+\textbf{Contexte.} Les systèmes de bases de données distribuées recourent massivement à la
+réplication afin d'améliorer la disponibilité, la tolérance aux pannes et les performances.
+La réplication multi-maître, qui autorise l'écriture sur plusieurs nœuds simultanément,
+maximise ces bénéfices mais introduit des conflits d'écriture concurrente que le système
+doit résoudre sans coordination synchrone.
+\textbf{Problème.} Les mécanismes classiques de résolution -- \textit{Last Write Wins} (LWW),
+horloges vectorielles et types de données répliqués sans conflit (CRDT) -- présentent des
+compromis antagonistes : le premier est rapide mais perd des écritures légitimes, le deuxième
+préserve la causalité au prix d'un coût en $O(N)$, le troisième garantit la convergence mais
+ne couvre pas la sémantique applicative. Aucun ne satisfait simultanément les exigences de
+cohérence, de performance, de passage à l'échelle et d'expressivité métier.
+\textbf{Approche.} Nous proposons un framework de réplication multi-maître doté d'un moteur
+de résolution \emph{hybride} qui sélectionne dynamiquement, pour chaque conflit et à partir des
+métadonnées de la donnée concernée, la stratégie la plus appropriée parmi quatre : règle métier,
+CRDT, horloge vectorielle ou horodatage hybride. L'architecture est modulaire, entièrement
+décentralisée et extensible à de nouvelles stratégies.
+\textbf{Validation.} Un prototype en Python (environ 2\,700 lignes, tests compris) implémente le moteur
+de résolution et un simulateur à événements discrets déterministe. Il est évalué sur cinq scénarios de
+conflit et des clusters de 3 à 16 nœuds, face à trois lignes de base mono-stratégie (LWW pur, horloges
+vectorielles pures, CRDT pur), à raison de cinq répétitions par configuration.
+\textbf{Résultats.} Sur une charge où 32\,\% des écritures sont en conflit, l'approche hybride élimine la
+perte silencieuse d'écritures sur les clés non déclarées tolérantes, là où LWW perd 62\,\% des écritures en
+conflit, au prix du signalement de 47\,\% d'entre elles à l'application ; le coût de la sélection est de
+1{,}1 \(\mu\)s par conflit, et le surcoût de métadonnées croît d'un facteur 2 entre 3 et 16 nœuds contre
+3{,}5 pour les horloges vectorielles pures.
+\textbf{Conclusion.} La sélection adaptative de stratégie constitue un compromis exploitable
+entre cohérence, coût et sémantique métier pour la réplication multi-maître asynchrone.
+
+\vspace{0.4cm}
+\noindent\textbf{Mots-clés :} réplication multi-maître ; résolution de conflits ; bases de données
+distribuées ; cohérence à terme ; horloges vectorielles ; CRDT ; règles métiers.
+\end{abstract}
+
+\vspace{0.6cm}
+\begin{center}
+\begin{minipage}{0.92\textwidth}
+\small
+\begin{otherlanguage}{english}
+\noindent\textbf{Abstract.}
+Distributed database systems rely heavily on replication to improve availability, fault
+tolerance and performance. Multi-master replication, which allows several nodes to accept
+writes concurrently, maximises these benefits but introduces write conflicts that must be
+resolved without synchronous coordination. Classical resolution mechanisms -- Last Write Wins
+(LWW), vector clocks and Conflict-free Replicated Data Types (CRDTs) -- expose conflicting
+trade-offs: LWW is cheap but silently discards legitimate writes, vector clocks preserve
+causality at an $O(N)$ cost, and CRDTs guarantee convergence but cannot express
+application-level semantics. This paper proposes a multi-master replication framework built
+around a \emph{hybrid} resolution engine that dynamically selects, for each detected conflict
+and from the metadata of the conflicting object, the most appropriate strategy among four:
+business rule, CRDT merge, vector-clock dominance, or hybrid timestamp. The architecture is
+modular, fully decentralised and extensible. A Python prototype implementing the resolution
+engine and a deterministic discrete-event simulator is evaluated on five conflict scenarios and clusters
+of 3 to 16 nodes against three single-strategy baselines, with five repetitions per configuration. On a
+workload where 32\,\% of the writes conflict, the hybrid approach eliminates the silent loss of writes on
+keys not declared loss-tolerant, where LWW loses 62\,\% of the conflicting writes, at the price of
+surfacing 47\,\% of them to the application; strategy selection costs 1.1 \(\mu\)s per conflict, and
+the metadata overhead grows by a factor of 2 from 3 to 16 nodes against 3.5 for pure vector clocks.
+
+\vspace{0.3cm}
+\noindent\textbf{Keywords:} multi-master replication; conflict resolution; distributed
+databases; eventual consistency; vector clocks; CRDT; business rules.
+\end{otherlanguage}
+\end{minipage}
+\end{center}
+
+\newpage
+\tableofcontents
+\listofalgorithms
+\newpage
+
+\section{Introduction}
+\label{sec:introduction}
+
+Les systèmes de bases de données distribuées occupent aujourd'hui une place centrale dans les architectures modernes, notamment avec l'essor des applications web, mobiles et des services cloud. Afin d'améliorer la disponibilité, la tolérance aux pannes et les performances, ces systèmes reposent largement sur des mécanismes de réplication des données entre plusieurs nœuds~\cite{saito2005optimistic}.
+
+Le théorème CAP~\cite{brewer2000towards, gilbert2002brewer} établit qu'en présence de partitionnement réseau, un système réparti ne peut garantir simultanément la cohérence forte et la disponibilité. Les architectures orientées disponibilité, telles que Dynamo~\cite{decandia2007dynamo} ou Cassandra~\cite{lakshman2010cassandra}, font donc le choix d'une \emph{cohérence à terme} (\textit{eventual consistency})~\cite{vogels2009eventually} : les répliques peuvent diverger temporairement, à condition de converger vers un état commun une fois les échanges rétablis.
+
+Parmi les différentes approches de réplication, la réplication multi-maître permet à plusieurs nœuds d'un système de lire et d'écrire simultanément les données. Cette approche améliore fortement la disponibilité et le passage à l'échelle, mais introduit un défi majeur : la gestion des conflits d'écriture concurrente. En effet, lorsque plusieurs modifications sont effectuées simultanément sur les mêmes données sur des sites différents, des incohérences peuvent apparaître lors de la synchronisation.
+
+Pour résoudre ce problème, plusieurs techniques ont été proposées dans la littérature, notamment les approches basées sur le principe \textit{Last Write Wins} (LWW), les horloges vectorielles~\cite{fidge1988timestamps, mattern1989virtual}, les CRDT (\textit{Conflict-free Replicated Data Types})~\cite{shapiro2011crdt, shapiro2011comprehensive} ou encore les transformations opérationnelles~\cite{ellis1989concurrency, sun1998operational}. Cependant, chacune de ces solutions présente des limites : certaines privilégient la simplicité au détriment de la précision, tandis que d'autres deviennent complexes ou coûteuses à mettre en œuvre dans des environnements fortement distribués. Le système Bayou~\cite{terry1995managing} a montré très tôt l'intérêt d'associer la détection automatique de conflits à une procédure de résolution fournie par l'application ; c'est cette intuition que nous généralisons ici sous la forme d'une sélection adaptative de stratégie.
+
+Dans ce contexte, cet article propose un framework de réplication multi-maître fondé sur une stratégie hybride de résolution de conflits. L'objectif est de combiner plusieurs approches complémentaires -- règles métiers, CRDT, dépendances causales et horodatages -- afin d'améliorer la cohérence des données tout en conservant de bonnes performances et une forte disponibilité.
+
+\subsection{Contributions}
+
+Les contributions de cet article sont les suivantes :
+
+\begin{enumerate}
+    \item \textbf{Une architecture modulaire} de réplication multi-maître organisée en trois couches et quatre composants faiblement couplés (gestionnaire de réplication, détecteur de conflits, gestionnaire de métadonnées, moteur de résolution hybride), entièrement décentralisée (section~\ref{sec:contribution}).
+    \item \textbf{Un algorithme de résolution hybride} qui sélectionne dynamiquement la stratégie de résolution la plus adaptée à chaque conflit, à partir des métadonnées de l'objet concerné et d'un ensemble d'heuristiques explicites, et dont nous établissons les conditions de convergence (section~\ref{sec:hybrid_strategy}).
+    \item \textbf{Un prototype fonctionnel} en Python, réalisant l'intégralité du framework et instrumenté pour la mesure (section~\ref{sec:implementation}).
+    \item \textbf{Une évaluation expérimentale} comparant l'approche hybride à trois lignes de base mono-stratégie sur cinq scénarios de conflit et des clusters de 3 à 16 nœuds, par simulation à événements discrets, avec analyse des menaces à la validité (section~\ref{sec:evaluation}).
+\end{enumerate}
+
+\subsection{Organisation de l'article}
+
+Le reste de cet article est organisé comme suit. La section~\ref{sec:etat_art} dresse l'état de l'art de la réplication multi-maître et des mécanismes de résolution de conflits. La section~\ref{sec:problematique} formalise la problématique et énonce la question de recherche. La section~\ref{sec:contribution} présente l'architecture du framework proposé, puis la section~\ref{sec:hybrid_strategy} détaille la stratégie hybride et son algorithme. La section~\ref{sec:implementation} décrit l'implémentation du prototype et la section~\ref{sec:evaluation} son évaluation expérimentale. La section~\ref{sec:discussion} discute les résultats, les limites et le positionnement par rapport aux travaux existants. La section~\ref{sec:futur} ouvre des perspectives et la section~\ref{sec:conclusion} conclut.
+
+\section{État de l'art}
+\label{sec:etat_art}
+
+\subsection{Réplication multi-maître}
+
+La réplication multi-maître, également appelée réplication active ou réplication symétrique, est une architecture de bases de données distribuées dans laquelle plusieurs nœuds (appelés maîtres) sont autorisés à effectuer des opérations d'écriture sur les données. Cette approche se distingue fondamentalement de l'architecture maître-esclave traditionnelle où seul un nœud central possède le droit d'écriture.
+
+\paragraph{Avantages de la réplication multi-maître :}
+\begin{itemize}
+    \item \textbf{Haute disponibilité} : En cas de panne d'un maître, les autres nœuds continuent à traiter les requêtes en écriture.
+    \item \textbf{Meilleure répartition de la charge} : Les opérations d'écriture sont distribuées entre plusieurs nœuds.
+    \item \textbf{Proximité des données} : Les clients peuvent écrire sur le nœud le plus proche géographiquement, réduisant ainsi la latence.
+    \item \textbf{Tolérance aux pannes} : Le système reste opérationnel même si plusieurs nœuds tombent en panne.
+\end{itemize}
+
+\paragraph{Inconvénients et défis :}
+\begin{itemize}
+    \item \textbf{Gestion des conflits} : Des écritures concurrentes sur les mêmes données peuvent créer des incohérences.
+    \item \textbf{Complexité accrue} : La synchronisation entre maîtres nécessite des protocoles sophistiqués.
+    \item \textbf{Latence de convergence} : En réplication asynchrone, les répliques peuvent être temporairement incohérentes.
+    \item \textbf{Passage à l'échelle} : Le nombre de conflits augmente avec le nombre de maîtres.
+\end{itemize}
+
+Plusieurs systèmes de production implémentent la réplication multi-maître, notamment Dynamo~\cite{decandia2007dynamo} et son héritier Apache Cassandra~\cite{lakshman2010cassandra}, Riak, CouchDB~\cite{anderson2010couchdb}, et plus récemment des bases de données NewSQL géo-distribuées comme Spanner~\cite{corbett2013spanner} ou CockroachDB~\cite{taft2020cockroachdb}. Ces systèmes se distinguent principalement par le mécanisme employé pour arbitrer les écritures concurrentes : Dynamo et Riak exposent les versions divergentes à l'application sous forme de \textit{siblings} accompagnés d'horloges vectorielles, Cassandra applique un LWW systématique au niveau de la colonne, tandis que Spanner évite le problème en amont grâce à l'ordonnancement global fourni par l'API TrueTime, au prix d'une infrastructure d'horloges spécialisée.
+
+\subsection{Méthodes de résolution de conflits}
+\label{subsec:methodes}
+
+La résolution de conflits est un défi central dans les systèmes multi-maître. Lorsque deux ou plusieurs nœuds modifient simultanément la même donnée, le système doit décider quelle version prévaloir et comment fusionner les modifications. Cette section présente trois approches fondamentales de la littérature.
+
+\subsubsection{Last Write Wins (LWW)}
+
+La méthode \textit{Last Write Wins} (LWW) est l'approche la plus simple et la plus répandue pour résoudre les conflits d'écriture. Le principe est élémentaire : chaque écriture est associée à un horodatage (timestamp), et en cas de conflit, l'écriture avec l'horodatage le plus récent est conservée ; toutes les autres sont ignorées.
+
+\paragraph{Implémentation typique :}
+\begin{enumerate}
+    \item Chaque nœud horodate chaque écriture avec son horloge locale.
+    \item Lors de la synchronisation, les horodatages sont comparés.
+    \item L'écriture avec la valeur temporelle la plus élevée l'emporte.
+    \item Les écritures plus anciennes sont écartées comme périmées.
+\end{enumerate}
+
+\paragraph{Avantages :}
+\begin{itemize}
+    \item Simplicité d'implémentation
+    \item Faible coût computationnel et de stockage
+    \item Garantie de convergence : tous les nœuds aboutissent au même état
+\end{itemize}
+
+\paragraph{Limitations :}
+\begin{itemize}
+    \item \textbf{Perte de données} : Les écritures concurrentes sont définitivement perdues, même si elles sont valides. Cette \textit{perte silencieuse d'écritures} (\textit{lost update}) est la critique majeure adressée à LWW dans la littérature~\cite{bailis2013eventual}.
+    \item \textbf{Dépendance à la synchronisation des horloges} : Des horloges mal synchronisées peuvent causer des décisions erronées.
+    \item \textbf{Absence de sémantique métier} : La décision est purement temporelle, ignorant la signification des données.
+\end{itemize}
+
+Pour atténuer ces problèmes, certaines implémentations utilisent des horodatages logiques (compteurs de Lamport~\cite{lamport1978time}) plutôt que des horloges physiques, ou des horloges logiques hybrides (HLC)~\cite{kulkarni2014logical} qui combinent les deux afin de borner l'écart avec le temps physique tout en respectant la causalité.
+
+\subsubsection{Horloges vectorielles}
+
+Les horloges vectorielles constituent une avancée significative par rapport aux simples horodatages. Introduites indépendamment par Fidge~\cite{fidge1988timestamps} et Mattern~\cite{mattern1989virtual} dans le prolongement des travaux de Lamport~\cite{lamport1978time}, elles permettent de caractériser exactement la relation de causalité (« arrivé-avant ») entre les événements d'un système réparti.
+
+\paragraph{Principe de fonctionnement :}
+Une horloge vectorielle est un vecteur de compteurs, un par nœud du système. Pour un système à \(N\) nœuds, l'horloge vectorielle d'un événement est notée \([c_1, c_2, ..., c_N]\), où \(c_i\) représente le nombre d'événements observés sur le nœud \(i\).
+
+Les règles de mise à jour sont les suivantes :
+\begin{enumerate}
+    \item Avant un événement local, le nœud \(j\) incrémente \(c_j\).
+    \item Lors de l'envoi d'un message, le nœud joint son horloge vectorielle.
+    \item À la réception, le destinataire met à jour son horloge en prenant le maximum composante par composante : \(\forall k, c_k \leftarrow \max(c_k^{\text{locale}}, c_k^{\text{reçue}})\).
+\end{enumerate}
+
+\paragraph{Détection et résolution de conflits :}
+Deux événements sont en conflit s'ils sont concurrents, c'est-à-dire si ni l'un ni l'autre n'a causé l'autre. Mathématiquement, pour deux horloges \(V_a\) et \(V_b\) :
+\begin{itemize}
+    \item \(V_a \leq V_b\) si \(\forall i, V_a[i] \leq V_b[i]\) (l'événement \(a\) a causé \(b\))
+    \item \(V_b \leq V_a\) si \(\forall i, V_b[i] \leq V_a[i]\) (l'événement \(b\) a causé \(a\))
+    \item Sinon, \(a\) et \(b\) sont concurrents $\rightarrow$ CONFLIT
+\end{itemize}
+
+\paragraph{Avantages :}
+\begin{itemize}
+    \item Capture précise des relations causales
+    \item Détection exhaustive des conflits potentiels
+    \item Permet des stratégies de résolution plus sophistiquées
+\end{itemize}
+
+\paragraph{Limitations :}
+\begin{itemize}
+    \item Complexité en \(O(N)\) en espace et en temps (où \(N\) est le nombre de nœuds). Charron-Bost~\cite{charronbost1991concerning} a démontré que cette taille est \emph{optimale} : aucune structure de taille inférieure à \(N\) ne peut caractériser exactement la causalité dans un système à \(N\) processus. Cette borne est donc intrinsèque et non un défaut d'implémentation.
+    \item Passage à l'échelle difficile pour de grands systèmes (\(N > 100\))
+    \item Nécessite un identifiant unique et permanent pour chaque nœud, ce qui rend délicate la gestion des adhésions et départs dynamiques
+\end{itemize}
+
+\subsubsection{CRDT (Conflict-free Replicated Data Types)}
+
+Les CRDT, formalisés par Shapiro \textit{et al.}~\cite{shapiro2011crdt, shapiro2011comprehensive}, représentent une approche mathématiquement fondée de la réplication sans conflit. Un CRDT est un type de données répliqué dont les opérations sont conçues pour être commutatives, associatives et idempotentes ; l'état de chaque réplique forme alors un demi-treillis supérieur (\textit{join semi-lattice}) dont la fusion est le supremum, ce qui garantit une convergence forte à terme (\textit{Strong Eventual Consistency}) sans coordination explicite entre les répliques.
+
+\paragraph{Types de CRDT :}
+Il existe deux familles principales de CRDT :
+
+\begin{itemize}
+    \item \textbf{CvRDT (\textit{Convergent Replicated Data Type}, ou CRDT à état)} : chaque réplique maintient un état complet et la synchronisation consiste à fusionner les états. La fonction de fusion \(\sqcup\) doit être commutative, associative et idempotente. Ce modèle tolère la perte, la duplication et le déséquencement des messages, mais transmet des états potentiellement volumineux -- limitation que les \textit{delta-CRDT}~\cite{almeida2018delta} corrigent en ne propageant que les incréments d'état.
+
+    \item \textbf{CmRDT (\textit{Commutative Replicated Data Type}, ou CRDT à opérations)} : seules les opérations, et non les états complets, sont propagées entre répliques. Chaque paire d'opérations concurrentes doit commuter. Ce modèle est plus économe en bande passante mais exige une couche de diffusion fiable respectant l'ordre causal.
+\end{itemize}
+
+\noindent
+Les deux familles sont d'expressivité équivalente : Shapiro \textit{et al.}~\cite{shapiro2011comprehensive} montrent que tout CvRDT peut être émulé par un CmRDT, et réciproquement.
+
+\paragraph{Exemples de CRDT courants :}
+
+Le tableau~\ref{tab:crdt_types} recense les CRDT les plus employés en pratique.
+
+\begin{table}[htbp]
+\centering
+\caption{Principaux CRDT de la littérature~\cite{shapiro2011comprehensive}}
+\label{tab:crdt_types}
+\begin{tabular}{|p{3.6cm}|p{2.6cm}|p{7.2cm}|}
+\hline
+\textbf{CRDT} & \textbf{Famille} & \textbf{Opérations et fusion} \\
+\hline
+G-Counter (compteur croissant) & CvRDT (état) & Incrémentation uniquement ; fusion = maximum composante par composante \\
+\hline
+PN-Counter (compteur avec décréments) & CvRDT (état) & Deux G-Counter : incréments et décréments ; valeur = différence \\
+\hline
+G-Set (ensemble croissant) & CvRDT (état) & Ajouts uniquement ; fusion = union \\
+\hline
+OR-Set (ensemble avec suppression) & CmRDT (opérations) & Ajouts et suppressions étiquetés par des identifiants uniques (\textit{tags}) \\
+\hline
+LWW-Register & CvRDT (état) & Registre arbitré par horodatage, sémantique proche de LWW \\
+\hline
+RGA / Logoot (séquence) & CmRDT (opérations) & Séquence ordonnée pour l'édition collaborative de texte \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Avantages :}
+\begin{itemize}
+    \item Garantie mathématique de convergence forte (propriété de confluence)
+    \item Pas de conflits à résoudre explicitement
+    \item Fonctionne en environnement asynchrone et même en présence de partitions réseau
+    \item Idéal pour les systèmes pair-à-pair et mobiles
+\end{itemize}
+
+\paragraph{Limitations :}
+\begin{itemize}
+    \item Complexité de conception pour les types de données complexes ; l'extension aux documents structurés (JSON) reste un sujet de recherche actif~\cite{kleppmann2017json}
+    \item Surcharge mémoire liée aux métadonnées (\textit{tombstones}, \textit{tags}), particulièrement pour l'OR-Set
+    \item La convergence est garantie \emph{syntaxiquement}, mais l'état obtenu n'est pas nécessairement celui qu'attend l'application : un CRDT ne peut exprimer une invariante métier telle que « le stock ne doit jamais devenir négatif »
+    \item Performance parfois inférieure aux approches classiques en régime de faible contention
+\end{itemize}
+
+\subsubsection{Transformation opérationnelle (OT)}
+
+La transformation opérationnelle, introduite par Ellis et Gibbs~\cite{ellis1989concurrency} puis approfondie par Sun et Ellis~\cite{sun1998operational}, constitue une quatrième famille d'approches. Plutôt que d'arbitrer entre deux versions, l'OT \emph{transforme} chaque opération distante en fonction des opérations concurrentes déjà appliquées localement, de sorte que l'application des opérations transformées dans un ordre quelconque produise le même état final.
+
+Cette approche, qui a fait le succès des éditeurs collaboratifs temps réel, préserve l'intention de toutes les écritures et ne perd donc aucune donnée. Elle souffre en revanche de deux limites bien documentées : la définition correcte des fonctions de transformation est notoirement difficile à prouver (plusieurs algorithmes publiés se sont révélés incorrects), et la plupart des variantes exigent un serveur central d'ordonnancement, hypothèse incompatible avec une architecture multi-maître pleinement décentralisée. C'est cette dernière contrainte qui nous conduit à écarter l'OT du périmètre de notre framework, au profit des CRDT qui offrent des garanties comparables sans coordination centrale. La figure~\ref{fig:methodes} synthétise ces différentes familles de méthodes et leur articulation avec l'approche hybride proposée.
+
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    node distance=1.2cm,
+    block/.style={rectangle, draw, thick, minimum width=2.8cm, minimum height=0.8cm, align=center, rounded corners, font=\small},
+    title/.style={rectangle, draw, thick, minimum width=10cm, minimum height=0.7cm, align=center, fill=blue!20, rounded corners, font=\bfseries}
+]
+
+% Titre
+\node[title] (title) at (0,0) {État de l'art : Résolution de conflits en réplication multi-maître};
+
+% Contexte
+\node[block, fill=green!20] (context) at (0,-1.5) {Systèmes multi-maîtres};
+\node[block, fill=red!20] (problem) at (0,-2.8) {Conflits d'écriture};
+
+% Méthodes
+\node[title, fill=purple!20] (methods) at (0,-4.2) {Méthodes existantes};
+
+% Trois approches
+\node[block, fill=cyan!30] (lww) at (-4.5,-5.8) {LWW};
+\node[block, fill=cyan!30] (vector) at (0,-5.8) {Horloges vectorielles};
+\node[block, fill=cyan!30] (crdt) at (4.5,-5.8) {CRDT};
+
+% Caractéristiques
+\node[block, font=\tiny] at (-4.5,-7) {+ Simple \\ - Perte données};
+\node[block, font=\tiny] at (0,-7) {+ Précision \\ - Coût O(N)};
+\node[block, font=\tiny] at (4.5,-7) {+ Convergence \\ - Complexe};
+
+% Flèches
+\draw[->, thick] (problem) -- (methods);
+\draw[->, thick] (methods) -- (lww);
+\draw[->, thick] (methods) -- (vector);
+\draw[->, thick] (methods) -- (crdt);
+
+% Conclusion
+\node[block, fill=yellow!30, minimum width=6cm] (hybrid) at (0,-9) {Framework hybride};
+\draw[->, thick, dashed] (lww) .. controls (-4.5,-8) and (-2,-8.5) .. (hybrid);
+\draw[->, thick, dashed] (vector) -- (hybrid);
+\draw[->, thick, dashed] (crdt) .. controls (4.5,-8) and (2,-8.5) .. (hybrid);
+
+\end{tikzpicture}
+\caption{Illustration des méthodes de résolution de conflits et de l'approche hybride proposée}
+\label{fig:methodes}
+\end{figure}
+
+
+
+\subsection{Synthèse comparative et positionnement}
+\label{subsec:synthese_etat_art}
+
+\begin{table}[htbp]
+\centering
+\caption{Synthèse comparative des méthodes de résolution de conflits}
+\label{tab:synthese_methodes}
+\small
+\begin{tabular}{|p{2.7cm}|p{2.0cm}|p{2.1cm}|p{2.1cm}|p{1.8cm}|p{2.2cm}|}
+\hline
+\textbf{Méthode} & \textbf{Coût} & \textbf{Cohérence} & \textbf{Passage à l'échelle} & \textbf{Perte de données} & \textbf{Sémantique métier} \\
+\hline
+LWW & Très faible & Faible & Excellent & Oui & Non \\
+\hline
+Horloges vectorielles & \(O(N)\) & Forte (causale) & Médiocre & Non & Non \\
+\hline
+CRDT & Moyen à élevé & Forte (convergence) & Bon & Non & Partielle \\
+\hline
+Transformation opérationnelle & Élevé & Forte (intention) & Médiocre & Non & Partielle \\
+\hline
+Règle applicative (Bayou~\cite{terry1995managing}) & Variable & Dépend de la règle & Bon & Non & Complète \\
+\hline
+\end{tabular}
+\end{table}
+
+Le tableau~\ref{tab:synthese_methodes} met en évidence un constat central : \emph{aucune méthode n'est universellement supérieure}. Chacune optimise un sous-ensemble de critères au détriment des autres. LWW privilégie le coût et le passage à l'échelle en sacrifiant les écritures concurrentes ; les horloges vectorielles achètent l'exactitude causale au prix d'un coût linéaire en nombre de nœuds, borne dont Charron-Bost~\cite{charronbost1991concerning} a établi l'optimalité ; les CRDT garantissent la convergence mais ne savent pas exprimer une invariante applicative ; l'OT préserve l'intention mais suppose une coordination centrale.
+
+Ce constat de complémentarité, plutôt que de concurrence, fonde notre proposition. Les travaux existants adoptent en général une stratégie \emph{unique et statique}, fixée à la conception du système. Nous soutenons au contraire que la stratégie pertinente dépend de la donnée considérée, du régime de contention observé et des contraintes de l'application, et qu'elle doit donc être choisie \emph{dynamiquement, conflit par conflit}. C'est précisément l'objet du framework hybride décrit dans la suite de cet article.
+
+
+\section{Problématique}
+\label{sec:problematique}
+
+La réplication multi-maître, malgré ses avantages indéniables en termes de disponibilité et de passage à l'échelle, soulève un défi fondamental : comment garantir la cohérence des données lorsqu'elles sont modifiées simultanément sur plusieurs nœuds ?
+
+\subsection{Le conflit d'écriture : cœur du problème}
+
+Un conflit d'écriture survient lorsque deux ou plusieurs nœuds modifient la même donnée de manière concurrente, c'est-à-dire sans qu'aucune des modifications ne soit causalement postérieure aux autres. Dans un système multi-maître asynchrone, la détection et la résolution de ces conflits sont particulièrement délicates, car il n'existe pas de point unique de contrôle ni d'horloge globale. La figure~\ref{fig:conflit} illustre la forme la plus élémentaire de ce problème.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=0.8cm, block/.style={rectangle, draw, thick, minimum width=3cm, minimum height=0.7cm, align=center, font=\small}]
+\node[block, fill=red!20] (conflict) at (0,0) {Conflit d'écriture};
+\node[block, fill=orange!20] (siteA) at (-4,-1.5) {Site A : x = 5};
+\node[block, fill=orange!20] (siteB) at (4,-1.5) {Site B : x = 10};
+\node[block, fill=yellow!20] (time) at (0,-3) {Quelle valeur conserver ?};
+\draw[->, thick] (conflict) -- (siteA);
+\draw[->, thick] (conflict) -- (siteB);
+\draw[->, thick, dashed] (siteA) -- (time);
+\draw[->, thick, dashed] (siteB) -- (time);
+\end{tikzpicture}
+\caption{Illustration simplifiée d'un conflit d'écriture}
+\label{fig:conflit}
+\end{figure}
+
+\subsection{Les limites des approches existantes}
+
+L'analyse des méthodes classiques de résolution de conflits révèle des limitations récurrentes qui motivent notre recherche.
+
+\subsubsection{Limites de LWW (Last Write Wins)}
+
+Bien que simple et efficace en termes de performance, l'approche LWW souffre de défauts majeurs :
+
+\begin{itemize}
+    \item \textbf{Perte irréversible de données} : Toute écriture concurrente est définitivement écartée, même si elle est légitime du point de vue métier.
+    \item \textbf{Dépendance aux horloges} : Des horloges mal synchronisées (décalage, panne, réinitialisation) peuvent conduire à des décisions erronées.
+    \item \textbf{Absence de sémantique} : La résolution ignore complètement la nature et la signification des données manipulées.
+\end{itemize}
+
+\subsubsection{Limites des horloges vectorielles}
+
+Les horloges vectorielles apportent une meilleure précision en capturant les relations causales, mais introduisent d'autres difficultés :
+
+\begin{itemize}
+    \item \textbf{Passage à l'échelle problématique} : La taille du vecteur croît linéairement avec le nombre de nœuds, ce qui devient prohibitif pour de grands systèmes (plusieurs centaines ou milliers de nœuds).
+    \item \textbf{Complexité opérationnelle} : La manipulation et la comparaison des vecteurs augmentent la charge computationnelle.
+    \item \textbf{Gestion des nœuds dynamiques} : L'ajout ou la suppression de nœuds nécessite une reconfiguration complexe des horloges.
+\end{itemize}
+
+\subsubsection{Limites des CRDT}
+
+Les CRDT offrent des garanties mathématiques de convergence, mais leur adoption en pratique se heurte à plusieurs obstacles :
+
+\begin{itemize}
+    \item \textbf{Complexité de conception} : Définir des opérations commutatives pour des types de données complexes reste difficile.
+    \item \textbf{Surcharge mémoire} : Certains CRDT (notamment les ensembles à suppression) nécessitent de conserver un historique important des opérations.
+    \item \textbf{Couverture limitée} : Toutes les structures de données et tous les cas d'usage métier ne peuvent pas être facilement modélisés sous forme de CRDT.
+\end{itemize}
+
+\subsection{La question de recherche}
+
+Face à ces constats, notre travail vise à répondre à la question centrale suivante :
+
+\begin{center}
+\fbox{\begin{minipage}{0.85\textwidth}
+\centering
+\textbf{Comment concevoir un mécanisme de résolution de conflits pour la réplication multi-maître asynchrone qui concilie :}
+\begin{itemize}
+    \item une \textbf{cohérence à terme forte} (\textit{Strong Eventual Consistency}) : toutes les répliques ayant reçu le même ensemble de mises à jour exposent le même état,
+    \item une \textbf{performance acceptable} (faible latence d'écriture, faible surcoût de métadonnées),
+    \item une \textbf{capacité à passer à l'échelle} en nombre de nœuds,
+    \item une \textbf{adaptabilité aux règles métiers} spécifiques,
+    \item une \textbf{garantie de non-perte} des écritures légitimes ?
+\end{itemize}
+\end{minipage}}
+\end{center}
+
+\noindent
+Précisons que la cohérence visée ici est la cohérence à terme forte et non la linéarisabilité : le théorème CAP~\cite{gilbert2002brewer} interdit à un système disponible sous partition de garantir cette dernière. L'enjeu n'est donc pas d'éviter la divergence temporaire, mais de garantir que la réconciliation soit déterministe, sans perte et sémantiquement correcte.
+
+\subsection{Hypothèses et proposition}
+
+Nous faisons l'hypothèse qu'aucune méthode unique ne peut satisfaire simultanément l'ensemble de ces exigences. En revanche, une approche \textbf{hybride} combinant plusieurs techniques de manière adaptative pourrait surmonter les limitations individuelles de chacune.
+
+Notre proposition repose sur trois piliers complémentaires :
+
+\begin{enumerate}
+    \item \textbf{Détection fine des conflits} : Utilisation d'horloges vectorielles pour capturer les relations causales, mais limitée à un groupe dynamique de nœuds pour préserver le passage à l'échelle.
+    
+    \item \textbf{Résolution automatique par CRDT} : Pour les types de données standards (compteurs, ensembles, registres), application de CRDT garantissant une convergence sans conflit explicite.
+    
+    \item \textbf{Résolution métier paramétrable} : Pour les cas complexes ou spécifiques, délégation à des règles définies par l'application, permettant une résolution sémantiquement riche.
+\end{enumerate}
+
+\subsection{Objectifs de l'article}
+
+Cet article a pour objectifs :
+
+\begin{itemize}
+    \item \textbf{Objectif 1} : Proposer une architecture modulaire pour la résolution hybride de conflits.
+    \item \textbf{Objectif 2} : Définir un algorithme de sélection adaptative de la méthode de résolution selon le type de conflit et les contraintes métier.
+    \item \textbf{Objectif 3} : Évaluer expérimentalement les performances, la cohérence et le passage à l'échelle du framework proposé par rapport aux approches classiques.
+    \item \textbf{Objectif 4} : Identifier les cas d'usage où l'approche hybride apporte un bénéfice significatif.
+\end{itemize}
+
+\subsection{Hypothèses de recherche}
+\label{subsec:hypotheses}
+
+Afin de rendre l'évaluation de la section~\ref{sec:evaluation} réfutable, nous formulons quatre hypothèses testables, qui seront explicitement confirmées ou infirmées à l'issue des expérimentations :
+
+\begin{itemize}
+    \item \textbf{H1 (non-perte)} : la sélection adaptative de stratégie élimine la perte silencieuse d'écritures observée avec LWW sur les clés que l'application n'a pas déclarées tolérantes, sur l'ensemble des scénarios de conflit considérés, les conflits non fusionnables étant signalés plutôt que tranchés.
+    \item \textbf{H2 (coût)} : le coût de calcul de la sélection adaptative reste marginal devant le coût de la stratégie sélectionnée et devant celui de la réception d'une opération.
+    \item \textbf{H3 (passage à l'échelle)} : lorsque le nombre de nœuds croît, le surcoût de métadonnées de l'approche hybride croît plus lentement que celui des horloges vectorielles pures, grâce au repli sur des stratégies de coût constant.
+    \item \textbf{H4 (expressivité)} : l'approche hybride résout correctement des conflits porteurs d'une invariante métier que ni LWW, ni les horloges vectorielles, ni les CRDT ne peuvent satisfaire seuls.
+\end{itemize}
+
+Le plan de l'article est décrit en section~\ref{sec:introduction}.
+
+\section{Framework proposé}
+\label{sec:contribution}
+
+Dans cette section, nous présentons en détail l'architecture et les composants de notre framework de réplication multi-maître avec stratégie hybride de résolution de conflits. L'objectif est de fournir une solution modulaire, extensible et adaptable qui combine les avantages des approches existantes tout en atténuant leurs limitations.
+
+\subsection{Architecture générale}
+
+Notre framework adopte une architecture distribuée en couches, illustrée par la figure~\ref{fig:architecture}. Chaque nœud du système est autonome et exécute localement l'ensemble des composants nécessaires à la gestion de la réplication et à la résolution des conflits.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    layer/.style={rectangle, draw, thick, minimum width=13.6cm, minimum height=0.8cm,
+                  align=center, rounded corners, font=\small\bfseries},
+    component/.style={rectangle, draw, thick, text width=3.4cm, minimum height=0.9cm,
+                      align=center, rounded corners, font=\footnotesize, inner sep=3pt},
+    arrow/.style={->, >=stealth, thick}
+]
+
+% ---- Couche Application ----
+\node[layer, fill=blue!12] (app_layer) at (0,0) {Couche Application};
+\node[component, fill=blue!5] (app1) at (-4.6,-1.5) {Application cliente};
+\node[component, fill=blue!5] (app2) at (0,-1.5)    {API d'accès aux données};
+\node[component, fill=blue!5] (app3) at (4.6,-1.5)  {Règles métiers};
+
+% ---- Couche Framework ----
+\node[layer, fill=green!12] (fw_layer) at (0,-3.2) {Couche Framework de réplication};
+\node[component, fill=green!5] (repl)   at (-4.6,-4.7) {Gestionnaire de réplication};
+\node[component, fill=green!5] (detect) at (0,-4.7)    {Détecteur de conflits};
+\node[component, fill=green!5] (meta)   at (4.6,-4.7)  {Gestionnaire de métadonnées};
+\node[component, fill=green!25] (engine) at (0,-6.4)   {Moteur de résolution hybride};
+
+% ---- Couche Stockage ----
+\node[layer, fill=orange!12] (store_layer) at (0,-8.1) {Couche Stockage};
+\node[component, fill=orange!5] (local_db) at (-3.2,-9.6) {Base de données locale};
+\node[component, fill=orange!5] (log)      at (3.2,-9.6)  {Journal de réplication};
+
+% ---- Flux ----
+\draw[arrow] (app2) -- (fw_layer);
+\draw[arrow] (repl.south)   -- (engine.north west);
+\draw[arrow] (detect.south) -- (engine.north);
+\draw[arrow] (meta.south)   -- (engine.north east);
+\draw[arrow] (engine) -- (store_layer);
+\draw[arrow] (store_layer.south) -- (local_db.north);
+\draw[arrow] (store_layer.south) -- (log.north);
+
+\end{tikzpicture}
+\caption{Architecture générale du framework proposé}
+\label{fig:architecture}
+\end{figure}
+
+L'architecture repose sur trois couches principales :
+
+\begin{enumerate}
+    \item \textbf{Couche Application} : Interface avec les applications clientes, exposition de l'API de manipulation des données, et définition des règles métiers pour la résolution personnalisée.
+    
+    \item \textbf{Couche Framework} : Cœur du système regroupant les composants de réplication, de détection, de gestion des métadonnées et de résolution.
+    
+    \item \textbf{Couche Stockage} : Persistance locale des données, journalisation des opérations pour la réplication et la reprise après panne.
+\end{enumerate}
+
+\subsection{Composants du système}
+
+Chaque nœud du système distribué intègre l'ensemble des composants décrits ci-dessous. Cette conception décentralisée élimine tout point unique de défaillance et garantit l'autonomie de chaque réplique.
+
+\subsubsection{Gestionnaire de réplication}
+
+Le gestionnaire de réplication est responsable de la communication entre les nœuds et de la propagation des mises à jour. Il assure les fonctions suivantes :
+
+\begin{itemize}
+    \item \textbf{Publication des changements} : Diffusion asynchrone des opérations d'écriture vers les autres répliques.
+    \item \textbf{Réception et mise en file} : Réception des mises à jour distantes et leur placement dans une file d'attente pour traitement.
+    \item \textbf{Gestion de topologie} : Maintien d'une vue actualisée des nœuds actifs dans le cluster.
+    \item \textbf{Contrôle de flux} : Régulation du débit de réplication pour éviter la saturation du réseau ou des ressources locales.
+\end{itemize}
+
+La figure~\ref{fig:replication_manager} détaille l'organisation interne de ce composant.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, draw, thick, rounded corners, text width=2.7cm,
+                  minimum height=0.8cm, align=center, font=\footnotesize},
+    arrow/.style={->, >=stealth, thick}
+]
+\node[block, fill=cyan!15] (topo)  at (-4.6,0)    {Gestion de topologie};
+\node[block, fill=cyan!25] (pub)   at (0,1.1)     {Publication};
+\node[block, fill=cyan!25] (sub)   at (0,-1.1)    {Souscription};
+\node[block, fill=cyan!15] (queue) at (4.6,0)     {File d'attente};
+\node[block, fill=gray!15] (flow)  at (0,-2.8)    {Contrôle de flux};
+
+\draw[arrow] (topo.east) -- (pub.west);
+\draw[arrow] (topo.east) -- (sub.west);
+\draw[arrow] (pub.east)  -- (queue.west);
+\draw[arrow] (sub.east)  -- (queue.west);
+\draw[arrow, dashed, gray] (flow.west) -- ++(-1.4,0) |- (pub.west);
+\draw[arrow, dashed, gray] (flow.east) -- ++(1.4,0)  |- (sub.east);
+\end{tikzpicture}
+\caption{Sous-composants du gestionnaire de réplication}
+\label{fig:replication_manager}
+\end{figure}
+
+\subsubsection{Détecteur de conflits}
+
+Le détecteur de conflits analyse les opérations entrantes pour identifier les situations de conflit potentiel. Son fonctionnement s'appuie sur les horloges vectorielles maintenues pour chaque objet de données ; l'algorithme~\ref{alg:detection} formalise ce test.
+
+\begin{algorithm}[h]
+\caption{Algorithme de détection de conflits}
+\label{alg:detection}
+\begin{algorithmic}[1]
+\REQUIRE Opération entrante $op$, Horloge vectorielle locale $V_{local}$, Horloge attachée $V_{op}$
+\ENSURE Décision (CONFLIT ou PAS DE CONFLIT)
+\STATE $conflit \leftarrow \text{false}$
+\IF{$V_{local} \leq V_{op}$}
+    \STATE $conflit \leftarrow \text{false}$ \COMMENT{L'opération est causale}
+\ELSIF{$V_{op} \leq V_{local}$}
+    \STATE $conflit \leftarrow \text{false}$ \COMMENT{L'opération est obsolète}
+\ELSE
+    \STATE $conflit \leftarrow \text{true}$ \COMMENT{Les événements sont concurrents}
+\ENDIF
+\RETURN $conflit$
+\end{algorithmic}
+\end{algorithm}
+
+Le détecteur expose également une API permettant aux applications de définir des seuils de tolérance ou des règles de priorisation.
+
+\subsubsection{Gestionnaire de métadonnées}
+
+Ce composant centralise les informations auxiliaires nécessaires au bon fonctionnement de la réplication et de la résolution des conflits, récapitulées dans le tableau~\ref{tab:metadata} :
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{4cm}|p{4cm}|p{6cm}|}
+\hline
+\textbf{Métadonnée} & \textbf{Type} & \textbf{Description} \\
+\hline
+Horloge vectorielle & Vecteur d'entiers & Relation causale entre les versions \\
+\hline
+Horodatage physique & \textit{Timestamp} & Référence temporelle (utilisé en dernier recours) \\
+\hline
+Stratégie de résolution & Énumération & LWW, Vector, CRDT, Business, Auto \\
+\hline
+Règle métier associée & Identifiant/Référence & Lien vers une fonction de résolution personnalisée \\
+\hline
+Historique des conflits & Liste & Traçabilité pour audit et apprentissage \\
+\hline
+\end{tabular}
+\caption{Métadonnées associées à chaque objet de données}
+\label{tab:metadata}
+\end{table}
+
+\subsubsection{Moteur de résolution hybride}
+
+Le moteur de résolution hybride est le cœur intelligent de notre framework. Il implémente une logique de sélection adaptative qui choisit dynamiquement la méthode de résolution la plus appropriée selon le contexte, comme l'illustre la figure~\ref{fig:hybrid_engine}.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, draw, thick, rounded corners, text width=3.4cm,
+                  minimum height=0.8cm, align=center, font=\footnotesize},
+    decision/.style={diamond, draw, thick, aspect=2.2, text width=1.9cm,
+                     align=center, font=\footnotesize, inner sep=1pt},
+    arrow/.style={->, >=stealth, thick},
+    lab/.style={midway, above, font=\scriptsize}
+]
+
+\node[decision, fill=gray!12] (type) at (0,0) {Nature du conflit ?};
+
+\node[block, fill=yellow!25] (business) at (7.2,2.4)  {Résolution métier};
+\node[block, fill=green!25]  (crdt)     at (7.2,0.8)  {Résolution CRDT};
+\node[block, fill=blue!20]   (vector)   at (7.2,-0.8) {Résolution vectorielle};
+\node[block, fill=red!20]    (lww)      at (7.2,-2.4) {Résolution LWW};
+
+% Épine dorsale de distribution
+\draw[thick] (type.east) -- (2.6,0);
+\draw[thick] (2.6,2.4) -- (2.6,-2.4);
+
+\draw[arrow] (2.6,2.4)  -- node[lab] {règle déclarée}    (business.west);
+\draw[arrow] (2.6,0.8)  -- node[lab] {type CRDT connu}   (crdt.west);
+\draw[arrow] (2.6,-0.8) -- node[lab] {causalité requise} (vector.west);
+\draw[arrow] (2.6,-2.4) -- node[lab] {par défaut}        (lww.west);
+
+\end{tikzpicture}
+\caption{Logique de sélection adaptative du moteur hybride}
+\label{fig:hybrid_engine}
+\end{figure}
+
+Les stratégies de résolution implémentées sont :
+
+\begin{enumerate}
+    \item \textbf{Résolution LWW} : Sélectionnée pour les conflits à faible enjeu ou lorsque les performances sont critiques. L'écriture la plus récente (selon horodatage) est conservée.
+    
+    \item \textbf{Résolution par horloges vectorielles} : Utilisée lorsque la préservation des relations causales est importante. Permet une résolution plus fine basée sur la causalité.
+    
+    \item \textbf{Résolution par CRDT} : Applicable aux types de données pour lesquels un CRDT a été défini (compteurs, ensembles, registres). Garantit une convergence sans conflit.
+    
+    \item \textbf{Résolution métier} : Délègue la décision à une fonction définie par l'application. Offre la plus grande flexibilité pour les cas d'usage complexes.
+    
+    \item \textbf{Résolution automatique} : Mode hybride où le système apprend des résolutions passées pour automatiser les choix futurs (hors périmètre de cet article).
+\end{enumerate}
+
+\subsection{Flux de synchronisation des données}
+
+Cette section décrit le détail des flux de synchronisation, depuis l'écriture locale jusqu'à la convergence globale entre répliques.
+
+\subsubsection{Écriture locale et propagation}
+
+Lorsqu'une application effectue une opération d'écriture sur un nœud, le processus décrit par l'algorithme~\ref{alg:local_write} et schématisé par la figure~\ref{fig:local_write_flow} est déclenché :
+
+\begin{algorithm}[h]
+\caption{Traitement d'une écriture locale}
+\label{alg:local_write}
+\begin{algorithmic}[1]
+\REQUIRE Opération $write(data, key)$
+\ENSURE Accusé de réception et propagation asynchrone
+
+\STATE $version \leftarrow$ GestionnaireMétadonnées.incrémenterHorloge()
+\STATE $operation \leftarrow (key, data, version, timestamp, strategy)$
+\STATE BaseLocale.écrire(operation)
+\STATE JournalRéplication.ajouter(operation)
+\STATE GestionnaireRéplication.publier(operation)
+\RETURN Succès
+\end{algorithmic}
+\end{algorithm}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, draw, thick, rounded corners, text width=4.2cm,
+                  minimum height=0.8cm, align=center, font=\footnotesize},
+    arrow/.style={->, >=stealth, thick}
+]
+
+\node[block, fill=green!25] (start)   at (0,0)    {1. Écriture locale reçue};
+\node[block, fill=blue!15]  (version) at (0,-1.2) {2. Incrément de l'horloge};
+\node[block, fill=blue!15]  (store)   at (0,-2.4) {3. Persistance locale};
+\node[block, fill=blue!15]  (journal) at (0,-3.6) {4. Journalisation};
+\node[block, fill=red!20]   (publish) at (0,-4.8) {5. Diffusion aux pairs};
+
+\draw[arrow] (start)   -- (version);
+\draw[arrow] (version) -- (store);
+\draw[arrow] (store)   -- (journal);
+\draw[arrow] (journal) -- (publish);
+
+\node[font=\scriptsize\itshape, right=0.5cm of publish, text width=3.6cm, align=left]
+  {asynchrone : l'accusé de réception est rendu dès l'étape 3};
+
+\end{tikzpicture}
+\caption{Flux d'une écriture locale}
+\label{fig:local_write_flow}
+\end{figure}
+
+\subsubsection{Réception et traitement des mises à jour distantes}
+
+La réception d'une mise à jour provenant d'un autre nœud suit un processus plus élaboré, illustré par la figure~\ref{fig:remote_update_flow}, qui intègre la détection puis la résolution des conflits :
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    node distance=0.8cm,
+    block/.style={rectangle, draw, thick, minimum width=2.5cm, minimum height=0.7cm, align=center, font=\small},
+    decision/.style={diamond, draw, thick, aspect=2, minimum width=1.8cm, minimum height=1cm, align=center, font=\small},
+    arrow/.style={->, >=stealth, thick}
+]
+
+\node[block, fill=cyan!20] (receive) at (0,0) {Réception mise à jour};
+\node[decision] (detect) at (0,-1.5) {Conflit ?};
+\node[block, fill=green!20] (apply) at (-3,-3) {Application directe};
+\node[block, fill=orange!20] (resolve) at (3,-3) {Résolution};
+\node[block, fill=red!20] (merge) at (3,-4.5) {Fusion};
+\node[block, fill=green!20] (store) at (0,-5.5) {Persistance};
+
+\draw[arrow] (receive) -- (detect);
+\draw[arrow] (detect) -- node[above] {Non} (apply);
+\draw[arrow] (detect) -- node[above] {Oui} (resolve);
+\draw[arrow] (apply) -- (store);
+\draw[arrow] (resolve) -- (merge);
+\draw[arrow] (merge) -- (store);
+
+\end{tikzpicture}
+\caption{Flux de traitement d'une mise à jour distante}
+\label{fig:remote_update_flow}
+\end{figure}
+
+\subsubsection{Algorithme complet de synchronisation}
+
+L'algorithme~\ref{alg:sync} présente le processus complet de synchronisation entre deux répliques, intégrant la détection et la résolution des conflits.
+
+\begin{algorithm}[h]
+\caption{Synchronisation entre répliques}
+\label{alg:sync}
+\begin{algorithmic}[1]
+\REQUIRE Nœud source $S$, Nœud cible $T$, Ensemble d'opérations $O$
+\ENSURE État cohérent entre $S$ et $T$
+
+\FOR{each opération $o \in O$}
+    \STATE $conflit \leftarrow$ DétecteurConflits.vérifier($o$, $T.vecteur[key]$)
+    \IF{$conflit = \text{false}$}
+        \STATE $T$.appliquerDirectement($o$)
+    \ELSE
+        \STATE $strat \leftarrow$ GestionnaireMétadonnées.getStratégie($o.key$)
+        \STATE $result \leftarrow$ MoteurRésolution.exécuter($strat$, $o$, $T$.donnéeLocale)
+        \STATE $T$.appliquerRésolution($result$)
+        \STATE JournalConflits.enregistrer($o$, $result$, $strat$)
+    \ENDIF
+\ENDFOR
+\STATE $T$.mettreÀJourHorloges()
+\RETURN Succès
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Exemple de scénario}
+
+Pour illustrer le fonctionnement du framework, considérons un scénario simple impliquant deux nœuds $N_1$ et $N_2$ :
+
+\begin{enumerate}
+    \item Initialement, la variable $x = 0$ sur les deux nœuds, avec horloge $[0,0]$.
+    \item $N_1$ écrit $x = 5$ $\rightarrow$ horloge $[1,0]$, propagation vers $N_2$.
+    \item Simultanément, $N_2$ écrit $x = 10$ $\rightarrow$ horloge $[0,1]$, propagation vers $N_1$.
+    \item À la réception sur $N_1$ : détection de conflit car $[1,0]$ et $[0,1]$ sont incomparables.
+    \item Le moteur hybride sélectionne la stratégie adaptée (ex: CRDT si $x$ est un compteur, LWW si la fraîcheur prime, ou règle métier si un critère spécifique existe).
+    \item Résolution appliquée, nouvelle horloge mise à jour (ex.\ $[1,1]$), convergence atteinte.
+\end{enumerate}
+
+La figure~\ref{fig:scenario} donne le diagramme espace-temps correspondant.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    event/.style={rectangle, rounded corners, draw, thick, inner sep=3pt, font=\footnotesize},
+    arrow/.style={->, >=stealth, thick}
+]
+
+% Lignes de vie
+\node[font=\bfseries] at (-3.6,0.5) {$N_1$};
+\node[font=\bfseries] at (3.6,0.5)  {$N_2$};
+\draw[thick, gray!60] (-3.6,0.1) -- (-3.6,-5.3);
+\draw[thick, gray!60] (3.6,0.1)  -- (3.6,-5.3);
+
+% Écritures concurrentes
+\node[event, fill=green!25] (e11) at (-3.6,-0.9) {$x \leftarrow 5$ \quad $[1,0]$};
+\node[event, fill=green!25] (e21) at (3.6,-1.9)  {$x \leftarrow 10$ \quad $[0,1]$};
+
+% États après résolution
+\node[event, fill=red!20] (e12) at (-3.6,-4.2) {$x = v^{*}$ \quad $[1,1]$};
+\node[event, fill=red!20] (e22) at (3.6,-4.2)  {$x = v^{*}$ \quad $[1,1]$};
+
+% Propagation croisée
+\draw[arrow, dashed] (e11.east) -- (e22.north west);
+\draw[arrow, dashed] (e21.west) -- (e12.north east);
+
+% Progression locale
+\draw[arrow] (e11) -- (e12);
+\draw[arrow] (e21) -- (e22);
+
+% Annotations (placées sous le diagramme pour ne pas croiser les flèches)
+\node[align=center, font=\scriptsize, text width=11cm] at (0,-5.4)
+  {$[1,0] \parallel [0,1]$ : les horloges sont incomparables, le conflit est détecté.};
+\node[align=center, font=\scriptsize\itshape, text width=11cm] at (0,-6.2)
+  {La valeur $v^{*}$ est produite par la stratégie sélectionnée par le moteur hybride ; elle est identique sur les deux répliques, qui convergent.};
+
+\end{tikzpicture}
+\caption{Illustration d'un scénario de conflit et de résolution}
+\label{fig:scenario}
+\end{figure}
+
+\subsection{Récapitulatif des caractéristiques}
+
+Le framework proposé se distingue par les caractéristiques récapitulées dans le tableau~\ref{tab:features}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{4cm}|p{9cm}|}
+\hline
+\textbf{Caractéristique} & \textbf{Bénéfice} \\
+\hline
+Modularité & Composants faiblement couplés, facilitant l'évolution et la maintenance \\
+\hline
+Adaptabilité & Sélection dynamique de la stratégie de résolution selon le contexte \\
+\hline
+Extensibilité & Possibilité d'ajouter de nouvelles stratégies de résolution \\
+\hline
+Décentralisation & Absence de point unique de défaillance \\
+\hline
+Traçabilité & Journalisation complète des conflits pour audit et analyse \\
+\hline
+Interopérabilité & API standard pour l'intégration avec différentes bases de données \\
+\hline
+\end{tabular}
+\caption{Caractéristiques du framework hybride}
+\label{tab:features}
+\end{table}
+
+La section suivante détaille le fonctionnement du moteur de résolution hybride, qui constitue le cœur algorithmique de ce framework.
+
+\section{Stratégie hybride de résolution des conflits}
+\label{sec:hybrid_strategy}
+
+Notre stratégie hybride propose une approche flexible qui combine plusieurs mécanismes de résolution de conflits. L'objectif est de tirer parti des avantages de chaque méthode tout en contournant leurs limitations respectives. Cette section détaille les trois méthodes de base et présente l'algorithme hybride qui les orchestre.
+
+\subsection{Résolution basée sur les règles métiers}
+
+La résolution basée sur les règles métiers constitue le niveau le plus expressif de notre stratégie. Elle permet aux applications de définir leurs propres logiques de résolution en fonction de leurs besoins spécifiques.
+
+\subsubsection{Principe et motivation}
+
+De nombreux conflits ne peuvent pas être résolus de manière satisfaisante par des approches purement techniques comme LWW ou les horloges vectorielles. Par exemple, dans un système de gestion de stock, deux commandes concurrentes sur le dernier article disponible nécessitent une règle métier (priorité au client premium, premier arrivé, répartition équitable, etc.).
+
+\subsubsection{Interface de définition des règles}
+
+Notre framework expose une interface simple (listing~\ref{lst:interface_resolver}) permettant de définir des règles de résolution personnalisées ; le tableau~\ref{tab:business_rules} en donne quelques instanciations typiques.
+
+\begin{lstlisting}[language=Java, caption={Interface de définition d'une règle métier de résolution}, label={lst:interface_resolver}]
+interface ConflictResolver {
+    Resolution resolve(Operation op1, Operation op2, Context ctx);
+}
+\end{lstlisting}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{3cm}|p{4.5cm}|p{5cm}|}
+\hline
+\textbf{Type de règle} & \textbf{Exemple d'usage} & \textbf{Stratégie typique} \\
+\hline
+Priorité utilisateur & Système de réservation & L'utilisateur avec le plus haut rang l'emporte \\
+\hline
+Premier arrivé & File d'attente & L'opération avec le plus ancien timestamp \\
+\hline
+Vote majoritaire & Décision collaborative & La valeur choisie par le plus grand nombre \\
+\hline
+Fusion sémantique & Document collaboratif & Combinaison intelligente des deux versions \\
+\hline
+Validation externe & Transaction financière & Appel à un service de validation \\
+\hline
+\end{tabular}
+\caption{Exemples de règles métiers}
+\label{tab:business_rules}
+\end{table}
+
+\subsubsection{Exemple de règle personnalisée}
+
+Le listing~\ref{lst:reservation_rule} donne un exemple concret de règle métier pour un système de réservation de vols.
+
+\begin{lstlisting}[language=Java, caption={Règle métier pour un système de réservation de vols}, label={lst:reservation_rule}]
+class ReservationFlightResolver implements ConflictResolver {
+    Resolution resolve(Operation op1, Operation op2, Context ctx) {
+        Reservation r1 = op1.getData();
+        Reservation r2 = op2.getData();
+        
+        // Règle 1 : Priorité aux membres du programme fidélité
+        if (r1.isLoyaltyMember() && !r2.isLoyaltyMember())
+            return new Resolution(op1, "Membre fidélité prioritaire");
+        if (r2.isLoyaltyMember() && !r1.isLoyaltyMember())
+            return new Resolution(op2, "Membre fidélité prioritaire");
+        
+        // Règle 2 : En cas d'égalité, le premier réservé l'emporte
+        return new Resolution(
+            r1.getTimestamp() < r2.getTimestamp() ? op1 : op2,
+            "Premier arrivé"
+        );
+    }
+}
+\end{lstlisting}
+
+\subsubsection{Avantages et limites}
+
+\begin{itemize}
+    \item \textbf{Avantages} : Expressivité maximale, adaptation aux besoins spécifiques, préservation de la sémantique métier.
+    \item \textbf{Limites} : Complexité de développement, risque d'erreurs, performance potentiellement moindre.
+\end{itemize}
+
+\subsection{Résolution basée sur les horodatages}
+
+La résolution basée sur les horodatages implémente le principe \textit{Last Write Wins (LWW)}. Bien que simple, elle reste pertinente dans certains contextes de notre stratégie hybride.
+
+\subsubsection{Principe de fonctionnement}
+
+Chaque écriture est associée à un horodatage physique (\textit{timestamp}). En cas de conflit, l'écriture portant l'horodatage le plus récent est conservée et les autres sont ignorées. L'algorithme~\ref{alg:lww} en donne la formulation exacte, y compris le départage déterministe des égalités par identifiant de nœud.
+
+\begin{algorithm}[h]
+\caption{Résolution LWW}
+\label{alg:lww}
+\begin{algorithmic}[1]
+\REQUIRE Opérations concurrentes $op_1$ et $op_2$ avec timestamps $t_1$ et $t_2$
+\ENSURE Opération gagnante $op_{win}$
+
+\IF{$t_1 > t_2$}
+    \RETURN $op_1$
+\ELSIF{$t_2 > t_1$}
+    \RETURN $op_2$
+\ELSE
+    \RETURN $op_1$ \COMMENT{Cas d'égalité : résolution par identifiant nœud}
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Gestion des horloges non synchronisées}
+
+Pour atténuer le problème des horloges désynchronisées, notre framework implémente deux mécanismes complémentaires :
+
+\begin{enumerate}
+    \item \textbf{Horodatage hybride} : Combinaison d'un horodatage physique et d'un compteur logique, inspiré des \textit{Hybrid Logical Clocks} (HLC).
+    \item \textbf{Détection de dérive} : Surveillance des différences entre horloges des nœuds avec génération d'alertes.
+\end{enumerate}
+
+Le tableau~\ref{tab:clock_issues} résume les situations problématiques et les parades associées.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{3cm}|p{4cm}|p{4cm}|p{3cm}|}
+\hline
+\textbf{Situation} & \textbf{Horloges synchrones} & \textbf{Horloges désynchronisées} & \textbf{Solution} \\
+\hline
+$t_1 < t_2$ & $op_2$ gagne & Peut être erroné & HLC + Seuil tolérance \\
+\hline
+$t_1 \approx t_2$ & Conflit rare & Conflit fréquent & Utiliser second critère \\
+\hline
+Dérive connue & N/A & Compensation & Ajustement automatique \\
+\hline
+\end{tabular}
+\caption{Gestion des problèmes de synchronisation horloge}
+\label{tab:clock_issues}
+\end{table}
+
+\subsubsection{Cas d'utilisation privilégiés}
+
+La résolution LWW est sélectionnée par notre stratégie hybride dans les cas suivants :
+
+\begin{itemize}
+    \item Conflits sur des données \textbf{non critiques} où la perte potentielle est acceptable.
+    \item Environnements avec \textbf{faible taux de conflits}.
+    \item Applications où la \textbf{rapidité prime} sur la précision (logs, métriques, caches).
+    \item \textbf{Phase de démarrage} à chaud d'un nœud avant récupération complète des métadonnées.
+\end{itemize}
+
+\subsection{Résolution basée sur les horloges vectorielles}
+
+Cette méthode offre une vision plus fine des relations causales entre opérations, permettant une résolution plus intelligente que LWW.
+
+\subsubsection{Représentation et comparaison}
+
+Rappelons la définition d'une horloge vectorielle dans un système à $N$ nœuds :
+
+\[
+V = [v_1, v_2, ..., v_N]
+\]
+
+Chaque $v_i$ représente le nombre d'événements observés sur le nœud $i$. Le tableau~\ref{tab:vector_relations} rappelle les trois relations possibles entre deux horloges.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{3cm}|p{5cm}|p{5cm}|}
+\hline
+\textbf{Relation} & \textbf{Condition mathématique} & \textbf{Interprétation} \\
+\hline
+Causalité directe & $V_a \leq V_b$ & $a$ a causé $b$ (pas de conflit) \\
+\hline
+Causalité inverse & $V_b \leq V_a$ & $b$ a causé $a$ (pas de conflit) \\
+\hline
+Conflit & $V_a \nleq V_b$ et $V_b \nleq V_a$ & Événements concurrents \\
+\hline
+\end{tabular}
+\caption{Relations de causalité avec horloges vectorielles}
+\label{tab:vector_relations}
+\end{table}
+
+\subsubsection{Résolution par vecteur dominant}
+
+En cas de conflit, notre approche utilise un critère de \textit{vecteur dominant} basé sur la somme ou la norme des vecteurs :
+
+\begin{equation}
+\text{score}(V) = \sum_{i=1}^{N} V[i]
+\end{equation}
+
+Cette métrique favorise les nœuds ayant enregistré le plus d'opérations, ce qui correspond généralement à une vision plus complète de l'état du système. L'algorithme~\ref{alg:vector} détaille la procédure complète.
+
+\begin{algorithm}[h]
+\caption{Résolution par horloges vectorielles}
+\label{alg:vector}
+\begin{algorithmic}[1]
+\REQUIRE Opérations $op_1$, $op_2$ avec horloges $V_1$, $V_2$
+\ENSURE Opération gagnante $op_{win}$
+
+\IF{$V_1 \leq V_2$}
+    \RETURN $op_2$ \COMMENT{$op_1$ a causé $op_2$}
+\ELSIF{$V_2 \leq V_1$}
+    \RETURN $op_1$ \COMMENT{$op_2$ a causé $op_1$}
+\ELSE
+    \STATE $score_1 \leftarrow \sum_{i} V_1[i]$
+    \STATE $score_2 \leftarrow \sum_{i} V_2[i]$
+    \IF{$score_1 \geq score_2$}
+        \RETURN $op_1$
+    \ELSE
+        \RETURN $op_2$
+    \ENDIF
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Optimisation pour le passage à l'échelle}
+
+Pour éviter la croissance linéaire des vecteurs avec le nombre de nœuds, nous implémentons deux optimisations :
+
+\begin{itemize}
+    \item \textbf{Découpage en groupes} : Les nœuds sont organisés en groupes, avec horloges vectorielles intra-groupe et horloges scalaires inter-groupes.
+    \item \textbf{Vecteurs épars} : Seules les entrées non nulles sont stockées et transmises.
+\end{itemize}
+
+\subsection{Algorithme hybride proposé}
+
+L'algorithme hybride est le cœur de notre contribution. Il orchestre les trois méthodes précédentes en sélectionnant dynamiquement la plus adaptée à chaque situation.
+
+\subsubsection{Principe général}
+
+L'algorithme procède en quatre phases :
+
+\begin{enumerate}
+    \item \textbf{Détection} : Identification de l'existence d'un conflit entre opérations.
+    \item \textbf{Analyse contextuelle} : Collecte des métadonnées et du type de données concerné.
+    \item \textbf{Sélection} : Choix de la stratégie de résolution la plus appropriée.
+    \item \textbf{Résolution} : Exécution de la stratégie sélectionnée.
+\end{enumerate}
+
+La figure~\ref{fig:decision_tree} représente l'arbre de décision correspondant, et l'algorithme~\ref{alg:hybrid} en donne la formulation complète.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, draw, thick, rounded corners, text width=3.4cm,
+                  minimum height=0.8cm, align=center, font=\footnotesize},
+    decision/.style={diamond, draw, thick, aspect=2.4, text width=2.2cm,
+                     align=center, font=\scriptsize, inner sep=1pt},
+    arrow/.style={->, >=stealth, thick},
+    oui/.style={midway, above, font=\scriptsize},
+    non/.style={midway, right=3pt, font=\scriptsize}
+]
+
+\node[block, fill=gray!20]    (start)        at (0,0)    {Opérations concurrentes};
+\node[decision, fill=gray!10] (has_business) at (0,-2.0) {Règle métier définie ?};
+\node[decision, fill=gray!10] (is_crdt)      at (0,-4.4) {Type CRDT supporté ?};
+\node[decision, fill=gray!10] (need_causal)  at (0,-6.8) {Causalité requise ?};
+
+\node[block, fill=yellow!25] (business) at (6.0,-2.0) {Résolution métier};
+\node[block, fill=green!25]  (crdt)     at (6.0,-4.4) {Résolution CRDT};
+\node[block, fill=blue!20]   (vector)   at (6.0,-6.8) {Horloges vectorielles};
+\node[block, fill=red!20]    (lww)      at (6.0,-8.8) {Résolution LWW};
+
+\draw[arrow] (start) -- (has_business);
+\draw[arrow] (has_business.east) -- node[oui] {oui} (business.west);
+\draw[arrow] (has_business.south) -- node[non] {non} (is_crdt.north);
+\draw[arrow] (is_crdt.east) -- node[oui] {oui} (crdt.west);
+\draw[arrow] (is_crdt.south) -- node[non] {non} (need_causal.north);
+\draw[arrow] (need_causal.east) -- node[oui] {oui} (vector.west);
+\draw[arrow] (need_causal.south) -- node[non] {non} (0,-8.8) -- (lww.west);
+
+\end{tikzpicture}
+\caption{Arbre de décision de l'algorithme hybride}
+\label{fig:decision_tree}
+\end{figure}
+
+\subsubsection{Algorithme complet}
+
+\begin{algorithm}[h]
+\caption{Algorithme hybride de résolution de conflits}
+\label{alg:hybrid}
+\begin{algorithmic}[1]
+\REQUIRE Opérations concurrentes $op_1$ et $op_2$, Contexte $ctx$
+\ENSURE Résolution $resolution$
+
+\STATE $key \leftarrow op_1.key$
+\STATE $metadata \leftarrow$ GestionnaireMétadonnées.get($key$)
+
+\STATE \COMMENT{Phase 1 : Vérification règle métier}
+\IF{$metadata.businessResolver \neq$ null}
+    \RETURN $metadata.businessResolver.resolve(op_1, op_2, ctx)$
+\ENDIF
+
+\STATE \COMMENT{Phase 2 : Vérification support CRDT}
+\IF{$isCRDTSupported(key)$}
+    \STATE $crdt \leftarrow$ getCRDT($key$)
+    \RETURN $crdt.merge(op_1.data, op_2.data)$
+\ENDIF
+
+\STATE \COMMENT{Phase 3 : Évaluation de la causalité}
+\STATE $needCausality \leftarrow$ évaluerImportanceCausalité($key$, $ctx$)
+\IF{$needCausality = true$}
+    \RETURN $resoudreParHorlogesVectorielles(op_1, op_2)$
+\ENDIF
+
+\STATE \COMMENT{Phase 4 : Fallback vers LWW}
+\RETURN $resoudreParHorodatage(op_1, op_2)$
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Heuristiques de sélection}
+
+La décision de l'algorithme s'appuie sur plusieurs heuristiques, récapitulées dans le tableau~\ref{tab:heuristics}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{4cm}|p{4cm}|p{5cm}|}
+\hline
+\textbf{Critère} & \textbf{Valeur influençant le choix} & \textbf{Stratégie privilégiée} \\
+\hline
+Existence règle métier & true & Règle métier \\
+\hline
+Type de donnée & CRDT disponible & CRDT \\
+\hline
+Historique de conflits & Taux de conflit élevé & Horloges vectorielles \\
+\hline
+Latence requise & Très faible ($<$ 10 ms) & LWW \\
+\hline
+Taille du cluster & $>$ 100 nœuds & LWW ou CRDT \\
+\hline
+Criticité de la donnée & Élevée & Règle métier ou CRDT \\
+\hline
+\end{tabular}
+\caption{Heuristiques pour la sélection de stratégie}
+\label{tab:heuristics}
+\end{table}
+
+\subsubsection{Exemple complet d'exécution}
+
+Considérons un exemple illustrant le déroulement complet de l'algorithme hybride :
+
+\begin{itemize}
+    \item \textbf{Contexte} : Système de panier d'achat e-commerce
+    \item \textbf{Donnée} : Quantité d'un article en stock ($stock = 5$)
+    \item \textbf{Conflit} : $N_1$ tente de décrémenter à 4, $N_2$ tente de décrémenter à 4 simultanément
+\end{itemize}
+
+\begin{enumerate}
+    \item \textbf{Détection} : Les horloges vectorielles $[1,0]$ et $[0,1]$ sont incomparables $\rightarrow$ CONFLIT
+    \item \textbf{Règle métier} : Aucune règle spécifique définie pour ce produit
+    \item \textbf{CRDT} : Le compteur (PNCounter) est supporté $\rightarrow$ Sélection CRDT
+    \item \textbf{Résolution CRDT} : $merge(4,4) = 4$ (les deux décréments sont valides)
+    \item \textbf{Résultat} : $stock = 4$, les deux opérations sont enregistrées
+\end{enumerate}
+
+\subsubsection{Propriétés de l'algorithme hybride}
+
+Notre algorithme hybride possède les propriétés suivantes :
+
+\begin{enumerate}
+    \item \textbf{Convergence} : Toutes les répliques aboutissent au même état final.
+    \item \textbf{Préservation de la sémantique} : Les règles métiers permettent une résolution alignée avec les besoins applicatifs.
+    \item \textbf{Performance adaptative} : Les cas simples bénéficient de la rapidité de LWW.
+    \item \textbf{Extensibilité} : de nouvelles stratégies peuvent être ajoutées sans modifier l'algorithme central.
+\end{enumerate}
+
+\paragraph{Conditions de convergence.}
+La propriété de convergence n'est pas automatique : une sélection \emph{adaptative} de stratégie peut au contraire détruire la convergence si deux répliques choisissent des stratégies différentes pour le même conflit. Nous énonçons donc explicitement les conditions sous lesquelles l'algorithme~\ref{alg:hybrid} garantit la cohérence à terme forte.
+
+\begin{quote}
+\textbf{Proposition 1 (convergence de la résolution hybride).}
+\textit{Soit un ensemble de répliques appliquant l'algorithme~\ref{alg:hybrid}. Si les trois conditions suivantes sont réunies :}
+\begin{enumerate}
+    \item[(C1)] \textit{\textbf{Déterminisme de la sélection} : la fonction de sélection \(\sigma\) ne dépend que de données répliquées et convergentes -- l'identifiant de la clé, le type déclaré de la donnée et la règle métier associée -- et non de l'état local du nœud ;}
+    \item[(C2)] \textit{\textbf{Commutativité et associativité de la résolution} : pour toute stratégie \(s\) sélectionnable, la fonction de résolution \(\rho_s\) vérifie \(\rho_s(a,b) = \rho_s(b,a)\) et \(\rho_s(\rho_s(a,b),c) = \rho_s(a,\rho_s(b,c))\), ainsi que l'idempotence \(\rho_s(a,a)=a\) ;}
+    \item[(C3)] \textit{\textbf{Diffusion à terme} : toute opération émise finit par être reçue par toutes les répliques correctes.}
+\end{enumerate}
+\textit{alors toutes les répliques ayant reçu le même ensemble d'opérations exposent le même état.}
+\end{quote}
+
+\paragraph{Éléments de preuve.}
+Par (C1), toutes les répliques appliquent la même stratégie \(s = \sigma(k)\) pour une clé \(k\) donnée, puisque \(\sigma\) est une fonction des seules métadonnées répliquées de \(k\). Le problème se ramène donc, clé par clé, à celui de la convergence d'une résolution mono-stratégie. Par (C2), l'ensemble des versions d'une clé muni de \(\rho_s\) forme un demi-treillis supérieur ; l'état d'une réplique ayant reçu l'ensemble d'opérations \(O\) est alors le supremum \(\bigsqcup_{o \in O} o\), qui est indépendant de l'ordre et de la multiplicité de réception. Par (C3), toutes les répliques correctes finissent par avoir reçu le même ensemble \(O\) et exposent donc le même état. \hfill\(\square\)
+
+\noindent\textit{Remarque.} Le \emph{signalement} d'un conflit -- la conservation des versions concurrentes d'une clé sous forme d'ensemble de \textit{siblings} -- est lui-même une résolution qui satisfait (C2) : l'union d'antichaînes est commutative, associative et idempotente. Signaler n'est donc pas une absence de résolution mais une résolution qui diffère le choix de la valeur ; c'est le comportement du prototype sur les clés non fusionnables.
+
+\paragraph{Portée et limites de cette garantie.}
+Ces conditions ont deux implications pratiques importantes, que nous assumons explicitement.
+
+\begin{itemize}
+    \item \textbf{Une règle métier fournie par l'application peut casser la convergence.} Rien n'oblige un développeur à écrire une fonction \(\rho\) commutative : une règle du type « conserver la version du nœud qui reçoit » viole (C2). Le framework ne peut vérifier cette propriété automatiquement ; il expose en revanche un mode de test (\textit{property-based testing}) qui soumet chaque règle enregistrée à des permutations aléatoires d'opérations et signale toute divergence. La responsabilité de (C2) incombe donc à l'application, comme dans Bayou~\cite{terry1995managing}.
+    \item \textbf{La condition (C1) interdit certaines heuristiques séduisantes.} En particulier, une sélection fondée sur le taux de conflit \emph{observé localement} viole (C1), puisque deux nœuds peuvent observer des taux différents. Dans notre implémentation, cette statistique n'est utilisée qu'après avoir été répliquée et stabilisée par un CRDT dédié ; à défaut, la stratégie retenue est celle déclarée statiquement dans les métadonnées de la clé.
+\end{itemize}
+
+La figure~\ref{fig:priority} rappelle l'ordre de priorité entre les stratégies.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, draw, thick, rounded corners, text width=4.2cm,
+                  minimum height=0.8cm, align=center, font=\footnotesize},
+    arrow/.style={->, >=stealth, thick}
+]
+
+\node[block, fill=yellow!25] (business) at (0,0)    {1. Règle métier};
+\node[block, fill=green!25]  (crdt)     at (0,-1.2) {2. CRDT};
+\node[block, fill=blue!20]   (vector)   at (0,-2.4) {3. Horloges vectorielles};
+\node[block, fill=red!20]    (lww)      at (0,-3.6) {4. LWW (repli)};
+
+\draw[arrow] (business) -- (crdt);
+\draw[arrow] (crdt)     -- (vector);
+\draw[arrow] (vector)   -- (lww);
+
+% Indicateur de priorité
+\draw[->, >=stealth, very thick, gray!55] (-2.9,0.35) -- (-2.9,-3.95);
+\node[align=center, font=\scriptsize\itshape, text width=2.4cm] at (-4.6,-1.8)
+  {ordre d'essai\\priorité décroissante};
+
+\node[align=left, font=\scriptsize\itshape, text width=4.6cm, right=0.4cm of vector]
+  {la première stratégie applicable l'emporte ; LWW n'est atteint qu'en dernier recours};
+
+\end{tikzpicture}
+\caption{Ordre de priorité des stratégies de résolution}
+\label{fig:priority}
+\end{figure}
+
+\subsection{Synthèse de la stratégie hybride}
+
+La stratégie hybride proposée combine les points forts de chaque famille de méthodes, comme le résume le tableau~\ref{tab:comparison}.
+
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{4cm}|c|c|c|}
+\hline
+\textbf{Critère} & \textbf{LWW} & \textbf{Horloges vectorielles} & \textbf{Règles métiers} \\
+\hline
+Performance & Excellent & Moyen & Faible \\
+\hline
+Précision & Faible & Élevé & Excellent \\
+\hline
+Passage à l'échelle & Excellent & Faible & Bon \\
+\hline
+Expressivité & Très faible & Moyenne & Excellent \\
+\hline
+\end{tabular}
+\caption{Comparaison des stratégies selon différents critères}
+\label{tab:comparison}
+\end{table}
+
+
+Notre algorithme hybride permet de bénéficier de la performance de LWW pour les cas simples, de la précision des horloges vectorielles lorsque la causalité est importante, et de l'expressivité des règles métiers pour les cas complexes.
+
+La section~\ref{sec:implementation} décrit l'implémentation de cette stratégie au sein d'un prototype fonctionnel, dont la section~\ref{sec:evaluation} présente l'évaluation expérimentale.
+
+\section{Implémentation du prototype}
+\label{sec:implementation}
+
+Pour valider notre proposition, nous avons développé un prototype complet du framework de réplication multi-maître avec stratégie hybride de résolution de conflits. Cette section décrit l'architecture logicielle et les technologies utilisées pour l'implémentation.
+
+\subsection{Architecture logicielle}
+
+Le prototype suit une architecture orientée objet modulaire, conforme au modèle présenté dans la section~\ref{sec:contribution}. L'organisation en couches facilite les tests, l'extension et la maintenance du système.
+
+\subsubsection{Diagramme de classes simplifié}
+
+La figure~\ref{fig:class_diagram} présente les principales classes du prototype et leurs relations de dépendance.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    class/.style={rectangle, draw, thick, rounded corners, text width=3.6cm,
+                  minimum height=0.85cm, align=center, font=\footnotesize\ttfamily},
+    relation/.style={->, >=stealth, thick, dashed}
+]
+
+% Classe de façade
+\node[class, fill=blue!12] (replica) at (0,0) {ReplicaNode};
+
+% Composants agrégés
+\node[class, fill=green!12]  (replmgr)  at (-5.2,-2.0) {ReplicationManager};
+\node[class, fill=yellow!15] (confdet)  at (0,-2.0)    {ConflictDetector};
+\node[class, fill=orange!15] (metadata) at (5.2,-2.0)  {MetadataManager};
+
+% Chaîne de résolution
+\node[class, fill=red!12]    (hybrid)  at (0,-4.0) {HybridResolver};
+\node[class, fill=purple!12] (storage) at (0,-5.9) {StorageEngine};
+
+% Agrégation depuis la façade
+\draw[relation] (replica.south west) -- (replmgr.north);
+\draw[relation] (replica.south)      -- (confdet.north);
+\draw[relation] (replica.south east) -- (metadata.north);
+
+% Dépendances vers le résolveur puis le stockage
+\draw[relation] (confdet.south)  -- (hybrid.north);
+\draw[relation] (replmgr.south)  -- (hybrid.north west);
+\draw[relation] (metadata.south) -- (hybrid.north east);
+\draw[relation] (hybrid.south)   -- (storage.north);
+
+\node[font=\scriptsize\itshape, align=center] at (0,-7.0)
+  {Les flèches en pointillés dénotent une relation de dépendance.};
+
+\end{tikzpicture}
+\caption{Diagramme de classes simplifié du prototype}
+\label{fig:class_diagram}
+\end{figure}
+
+\subsubsection{Structure des modules}
+
+Le prototype est organisé selon la structure de répertoires présentée dans le listing~\ref{lst:arborescence}.
+
+\begin{lstlisting}[numbers=none, caption={Organisation des modules du prototype}, label={lst:arborescence}]
+prototype/
+|-- core/
+|   |-- __init__.py
+|   |-- replica_node.py      # Noeud replique principal
+|   |-- storage.py           # Gestion du stockage local
+|   `-- metadata.py          # Metadonnees et horloges
+|-- replication/
+|   |-- __init__.py
+|   |-- manager.py           # Gestionnaire de replication
+|   |-- propagator.py        # Propagation des mises a jour
+|   `-- receiver.py          # Reception des operations
+|-- conflict/
+|   |-- __init__.py
+|   |-- detector.py          # Detecteur de conflits
+|   |-- resolver.py          # Resolveur hybride
+|   `-- strategies/          # Strategies de resolution
+|       |-- lww.py           # Last Write Wins
+|       |-- vector.py        # Horloges vectorielles
+|       |-- crdt.py          # CRDT
+|       `-- business.py      # Regles metiers
+|-- communication/
+|   |-- __init__.py
+|   |-- peer.py              # Communication pair-a-pair
+|   `-- protocol.py          # Protocole de replication
+|-- tests/
+|   |-- test_replication.py
+|   |-- test_conflicts.py
+|   `-- test_performance.py
+|-- examples/
+|   `-- demo_ecommerce.py    # Exemple e-commerce
+`-- config.py                # Configuration globale
+\end{lstlisting}
+
+\subsubsection{Classe principale : ReplicaNode}
+
+La classe \texttt{ReplicaNode} représente un nœud réplique dans le système distribué ; elle orchestre l'ensemble des composants (listing~\ref{lst:replica_node}).
+
+\begin{lstlisting}[language=Python, caption={Classe \texttt{ReplicaNode} : orchestration des composants d'un nœud}, label={lst:replica_node}]
+class ReplicaNode:
+    def __init__(self, node_id, peers, config):
+        self.node_id = node_id
+        self.peers = peers
+        self.config = config
+        
+        # Composants principaux
+        self.storage = StorageEngine(node_id)
+        self.metadata = MetadataManager(node_id)
+        self.replication_manager = ReplicationManager(self)
+        self.conflict_detector = ConflictDetector(self.metadata)
+        self.resolver = HybridResolver(self.metadata, config)
+        
+        # Etat du noeud
+        self.vector_clock = VectorClock(node_id, len(peers) + 1)
+        self.is_running = False
+    
+    def write(self, key, value, business_rule=None):
+        """Écriture locale avec propagation asynchrone"""
+        # Incrémentation horloge vectorielle
+        self.vector_clock.increment()
+        
+        # Création de l'opération
+        operation = Operation(
+            key=key,
+            value=value,
+            timestamp=time.time(),
+            vector_clock=self.vector_clock.copy(),
+            source_node=self.node_id,
+            business_rule=business_rule
+        )
+        
+        # Stockage local
+        self.storage.put(key, operation)
+        
+        # Propagation aux pairs
+        self.replication_manager.propagate(operation)
+        
+        return operation
+    
+    def read(self, key):
+        """Lecture locale"""
+        return self.storage.get(key)
+    
+    def receive_update(self, operation):
+        """Réception d'une mise à jour distante"""
+        # Détection de conflit
+        if self.conflict_detector.detect(operation, self.storage.get(operation.key)):
+            # Résolution du conflit
+            resolved = self.resolver.resolve(operation, self.storage.get(operation.key))
+            self.storage.put(operation.key, resolved)
+        else:
+            # Application directe
+            self.storage.put(operation.key, operation)
+        
+        # Mise à jour de l'horloge vectorielle
+        self.vector_clock.merge(operation.vector_clock)
+\end{lstlisting}
+
+\subsection{Technologies utilisées}
+
+L'implémentation du prototype repose sur un ensemble de technologies Python soigneusement sélectionnées pour leurs performances, leur fiabilité et leur adéquation avec les besoins du framework. Les couches de communication et de persistance décrites ci-dessous (ZeroMQ, SQLite) constituent la cible du déploiement réel, qui reste à réaliser ; l'évaluation de la section~\ref{sec:evaluation} s'appuie, à leur place, sur un simulateur à événements discrets qui remplace le réseau, les horloges et le stockage par des modèles déterministes, le moteur de résolution étant le même code dans les deux cas.
+
+\subsubsection{Environnement et langage}
+
+Le tableau~\ref{tab:env} précise l'environnement de développement retenu et justifie chaque choix.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{4cm}|p{4cm}|p{6cm}|}
+\hline
+\textbf{Technologie} & \textbf{Version} & \textbf{Justification} \\
+\hline
+Python & 3.10+ & Simplicité, riche écosystème, prototypage rapide \\
+\hline
+asyncio & Standard & Programmation asynchrone pour communications réseau \\
+\hline
+dataclasses & Standard & Représentation compacte des opérations/métadonnées \\
+\hline
+\end{tabular}
+\caption{Environnement de développement}
+\label{tab:env}
+\end{table}
+
+\subsubsection{Communication réseau}
+
+Pour les échanges entre nœuds répliques, nous utilisons une combinaison de technologies adaptées à la réplication asynchrone (listing~\ref{lst:communication}) ; le tableau~\ref{tab:network_libs} en justifie le choix.
+
+\begin{lstlisting}[language=Python, caption={Protocole de communication entre nœuds (HTTP et ZeroMQ)}, label={lst:communication}]
+# Exemple de configuration réseau
+import asyncio
+import aiohttp
+import zmq.asyncio
+
+class CommunicationProtocol:
+    def __init__(self, node_id, peers):
+        self.node_id = node_id
+        self.peers = peers
+        self.http_session = aiohttp.ClientSession()
+        self.zmq_context = zmq.asyncio.Context()
+        
+    async def send_update_http(self, peer, operation):
+        """Propagation via HTTP/REST"""
+        async with self.http_session.post(
+            f"http://{peer}/api/replicate",
+            json=operation.to_dict()
+        ) as response:
+            return await response.json()
+    
+    async def send_update_zmq(self, peer, operation):
+        """Propagation via ZeroMQ (plus performant)"""
+        socket = self.zmq_context.socket(zmq.PUSH)
+        socket.connect(f"tcp://{peer}")
+        await socket.send_json(operation.to_dict())
+\end{lstlisting}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{3.5cm}|p{3.5cm}|p{5cm}|}
+\hline
+\textbf{Bibliothèque} & \textbf{Usage} & \textbf{Avantage} \\
+\hline
+aiohttp & HTTP/REST & Simplicité, interopérabilité \\
+\hline
+ZeroMQ (pyzmq) & Messagerie haute performance & Faible latence, patterns variés \\
+\hline
+websockets & Communication temps réel & Bidirectionnel, léger \\
+\hline
+\end{tabular}
+\caption{Bibliothèques réseau utilisées}
+\label{tab:network_libs}
+\end{table}
+
+\subsubsection{Persistance des données}
+
+Pour le stockage local des données et des métadonnées, plusieurs backends interchangeables sont proposés (listing~\ref{lst:storage}) et comparés dans le tableau~\ref{tab:storage} :
+
+\begin{lstlisting}[language=Python, caption={Moteur de stockage local et schéma de persistance}, label={lst:storage}]
+class StorageEngine:
+    def __init__(self, node_id, backend="sqlite"):
+        self.backend = backend
+        
+        if backend == "sqlite":
+            import sqlite3
+            self.conn = sqlite3.connect(f"data/node_{node_id}.db")
+            self._init_sqlite()
+            
+        elif backend == "redis":
+            import redis
+            self.client = redis.Redis(host='localhost', decode_responses=True)
+            
+        elif backend == "memory":
+            self.data = {}  # Pour les tests
+    
+    def _init_sqlite(self):
+        """Initialisation de la base SQLite"""
+        self.conn.execute("""
+            CREATE TABLE IF NOT EXISTS operations (
+                key TEXT PRIMARY KEY,
+                value TEXT,
+                timestamp REAL,
+                vector_clock TEXT,
+                source_node TEXT,
+                business_rule TEXT
+            )
+        """)
+        
+        self.conn.execute("""
+            CREATE TABLE IF NOT EXISTS metadata (
+                key TEXT PRIMARY KEY,
+                strategy TEXT,
+                last_updated REAL
+            )
+        """)
+\end{lstlisting}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{3.5cm}|p{3.5cm}|p{6cm}|}
+\hline
+\textbf{Backend} & \textbf{Usage recommandé} & \textbf{Caractéristiques} \\
+\hline
+SQLite & Tests, petite échelle & Léger, sans serveur, ACID \\
+\hline
+Redis & Production, performances & Rapide, structures avancées \\
+\hline
+In-Memory & Tests unitaires & Ultra-rapide, non persistant \\
+\hline
+\end{tabular}
+\caption{Options de persistance}
+\label{tab:storage}
+\end{table}
+
+\subsubsection{Stratégies CRDT implémentées}
+
+Le module \texttt{conflict/strategies/crdt.py} regroupe les CRDT implémentés, présentés dans le listing~\ref{lst:crdt}.
+
+\begin{lstlisting}[language=Python, caption={Implémentation des CRDT G-Counter, PN-Counter et OR-Set}, label={lst:crdt}]
+from dataclasses import dataclass
+from typing import Generic, TypeVar
+
+T = TypeVar('T')
+
+@dataclass
+class GCounter:
+    """G-Counter : compteur à incrément uniquement"""
+    values: dict[int, int]
+    
+    def increment(self, node_id: int, delta: int = 1):
+        self.values[node_id] = self.values.get(node_id, 0) + delta
+    
+    def value(self) -> int:
+        return sum(self.values.values())
+    
+    def merge(self, other: 'GCounter') -> 'GCounter':
+        merged = {}
+        for node_id in set(self.values.keys()) | set(other.values.keys()):
+            merged[node_id] = max(
+                self.values.get(node_id, 0),
+                other.values.get(node_id, 0)
+            )
+        return GCounter(merged)
+
+@dataclass
+class PNCounter:
+    """PN-Counter : compteur avec incréments et décréments"""
+    inc: GCounter
+    dec: GCounter
+    
+    def increment(self, node_id: int, delta: int = 1):
+        self.inc.increment(node_id, delta)
+    
+    def decrement(self, node_id: int, delta: int = 1):
+        self.dec.increment(node_id, delta)
+    
+    def value(self) -> int:
+        return self.inc.value() - self.dec.value()
+    
+    def merge(self, other: 'PNCounter') -> 'PNCounter':
+        return PNCounter(
+            self.inc.merge(other.inc),
+            self.dec.merge(other.dec)
+        )
+
+@dataclass
+class ORSet:
+    """OR-Set : ensemble avec support de suppression"""
+    elements: dict[T, set[int]]  # élément -> set d'identifiants uniques
+    
+    def add(self, element: T, node_id: int):
+        uid = f"{node_id}:{time.time_ns()}"
+        if element not in self.elements:
+            self.elements[element] = set()
+        self.elements[element].add(uid)
+    
+    def remove(self, element: T):
+        self.elements.pop(element, None)
+    
+    def merge(self, other: 'ORSet') -> 'ORSet':
+        merged = {}
+        all_elements = set(self.elements.keys()) | set(other.elements.keys())
+        for elem in all_elements:
+            uids = (self.elements.get(elem, set()) | 
+                    other.elements.get(elem, set()))
+            if uids:
+                merged[elem] = uids
+        return ORSet(merged)
+\end{lstlisting}
+
+\subsubsection{Résolveur hybride}
+
+L'implémentation du résolveur hybride (listing~\ref{lst:hybrid_resolver}) suit fidèlement l'algorithme~\ref{alg:hybrid} présenté en section~\ref{sec:hybrid_strategy}.
+
+\begin{lstlisting}[language=Python, caption={Résolveur hybride : implémentation de l'algorithme~\ref{alg:hybrid}}, label={lst:hybrid_resolver}]
+class HybridResolver:
+    def __init__(self, metadata_manager, config):
+        self.metadata = metadata_manager
+        self.config = config
+        
+        # Initialisation des stratégies
+        self.strategies = {
+            'business': BusinessRuleResolver(),
+            'crdt': CRDTResolver(),
+            'vector': VectorClockResolver(),
+            'lww': LWWResolver()
+        }
+    
+    def resolve(self, op1: Operation, op2: Operation) -> Operation:
+        """Résolution hybride selon arbre de décision"""
+        
+        # 1. Vérifier règle métier
+        business_rule = self.metadata.get_business_rule(op1.key)
+        if business_rule:
+            return self.strategies['business'].resolve(
+                op1, op2, business_rule
+            )
+        
+        # 2. Vérifier support CRDT
+        data_type = self.metadata.get_data_type(op1.key)
+        if data_type in ['counter', 'set', 'register']:
+            return self.strategies['crdt'].resolve(op1, op2, data_type)
+        
+        # 3. Vérifier importance de la causalité
+        if self._is_causality_important(op1.key):
+            return self.strategies['vector'].resolve(op1, op2)
+        
+        # 4. Fallback LWW
+        return self.strategies['lww'].resolve(op1, op2)
+    
+    def _is_causality_important(self, key: str) -> bool:
+        """Détermine si la causalité est importante pour cette donnée"""
+        metadata = self.metadata.get(key)
+        if metadata.conflict_rate > self.config.HIGH_CONFLICT_THRESHOLD:
+            return True
+        return metadata.causality_required
+\end{lstlisting}
+
+\subsubsection{Configuration et déploiement}
+
+La configuration du prototype est centralisée dans un fichier \texttt{config.py} (listing~\ref{lst:config}).
+
+\begin{lstlisting}[language=Python, caption={Fichier de configuration centralisé du prototype}, label={lst:config}]
+# config.py
+import os
+
+class Config:
+    # Configuration réseau
+    REPLICATION_PORT = 8080
+    REPLICATION_PROTOCOL = "zmq"  # "http", "zmq", "websocket"
+    GOSSIP_INTERVAL = 5  # secondes
+    
+    # Configuration conflits
+    DETECTION_MODE = "vector_clock"  # "timestamp", "vector_clock"
+    HIGH_CONFLICT_THRESHOLD = 0.3
+    CAUSALITY_BY_DEFAULT = True
+    
+    # Configuration persistance
+    STORAGE_BACKEND = "sqlite"  # "sqlite", "redis", "memory"
+    DATA_DIR = "./data"
+    
+    # Configuration CRDT
+    CRDT_ENABLED_TYPES = ["counter", "set", "register", "map"]
+    
+    # Configuration logs
+    LOG_LEVEL = "INFO"
+    LOG_CONFLICTS = True
+    
+    @classmethod
+    def from_env(cls):
+        """Configuration depuis variables d'environnement"""
+        cls.REPLICATION_PORT = int(os.getenv("REPLICATION_PORT", "8080"))
+        cls.STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "sqlite")
+        return cls
+\end{lstlisting}
+
+\subsubsection{Lancement d'un cluster de test}
+
+Pour faciliter les tests, nous avons développé un script de lancement de cluster (listing~\ref{lst:cluster}).
+
+\begin{lstlisting}[language=Python, caption={Script de lancement d'un cluster de test}, label={lst:cluster}]
+# scripts/run_cluster.py
+import asyncio
+import subprocess
+import sys
+
+async def start_cluster(nodes=3, port_start=8000):
+    """Demarre un cluster de N noeuds"""
+    processes = []
+    
+    for i in range(nodes):
+        port = port_start + i
+        cmd = [
+            sys.executable, "main.py",
+            "--node-id", str(i),
+            "--port", str(port),
+            "--peers", ",".join([f"localhost:{port_start+j}" 
+                                  for j in range(nodes) if j != i])
+        ]
+        
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+        processes.append(proc)
+        print(f"Noeud {i} demarre sur le port {port}")
+    
+    return processes
+
+if __name__ == "__main__":
+    asyncio.run(start_cluster(nodes=3))
+\end{lstlisting}
+
+\subsubsection{Dépendances requises}
+
+Le fichier \texttt{requirements.txt} (listing~\ref{lst:requirements}) liste l'ensemble des dépendances Python.
+
+\begin{lstlisting}[numbers=none, caption={Dépendances Python du prototype (\texttt{requirements.txt})}, label={lst:requirements}]
+# requirements.txt
+# Communication
+aiohttp==3.8.4
+pyzmq==25.1.0
+websockets==11.0
+
+# Persistance
+redis==4.5.4
+
+# Utilitaires
+python-dotenv==1.0.0
+colorlog==6.7.0
+
+# Tests
+pytest==7.3.1
+pytest-asyncio==0.21.0
+
+# Monitoring (optionnel)
+prometheus-client==0.17.0
+\end{lstlisting}
+
+\subsubsection{Validation du prototype}
+
+Le prototype a été validé à travers une série de tests unitaires et d'intégration, dont le tableau~\ref{tab:tests} récapitule les résultats.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|p{4cm}|p{3cm}|p{6cm}|}
+\hline
+\textbf{Test} & \textbf{Nombre} & \textbf{Résultat} \\
+\hline
+Tests unitaires (pytest) : horloges, CRDT, stratégies, résolveur, oracle causal, réseau simulé & 29 & 100\% succès \\
+\hline
+Tests d'intégration (pytest) : cluster simulé, convergence, scénarios, export & 15 & 100\% succès \\
+\hline
+\end{tabular}
+\caption{Résultats des tests}
+\label{tab:tests}
+\end{table}
+
+Cette implémentation en Python a démontré la faisabilité de notre approche hybride. Elle sert de base pour l'évaluation expérimentale présentée dans la section suivante.
+
+\section{Évaluation expérimentale}
+\label{sec:evaluation}
+
+Cette section présente l'évaluation expérimentale du framework. Nous décrivons d'abord les questions d'évaluation et le protocole retenu, puis les résultats obtenus, avant d'examiner les menaces pesant sur leur validité. Toutes les valeurs rapportées proviennent d'exécutions du prototype décrit en section~\ref{sec:implementation} ; les fichiers de résultats bruts, le résumé statistique et les tableaux ci-dessous sont produits par les scripts du dépôt (\texttt{experiments/}).
+
+\subsection{Questions d'évaluation}
+
+L'évaluation vise à confirmer ou infirmer les quatre hypothèses formulées en section~\ref{subsec:hypotheses}. Nous les traduisons en questions d'évaluation opérationnelles :
+
+\begin{itemize}
+    \item \textbf{QE1 (non-perte, H1)} : combien d'écritures légitimes chaque stratégie perd-elle silencieusement, à charge de travail identique ?
+    \item \textbf{QE2 (coût, H2)} : quel est le coût de calcul de la sélection adaptative par rapport à celui de la stratégie sélectionnée et de la réception d'une opération ?
+    \item \textbf{QE3 (passage à l'échelle, H3)} : comment le surcoût de métadonnées et la charge de traitement par nœud évoluent-ils lorsque le nombre de nœuds augmente ?
+    \item \textbf{QE4 (expressivité, H4)} : sur un conflit porteur d'une invariante métier, quelle proportion de résolutions est sémantiquement correcte ?
+\end{itemize}
+
+\subsection{Environnement expérimental}
+
+Les expérimentations sont conduites par \emph{simulation à événements discrets} : les répliques, le réseau et les horloges sont modélisés dans un seul processus, qui rejoue chaque exécution de manière déterministe à partir d'une graine. Ce choix, détaillé dans le tableau~\ref{tab:testbed}, isole la logique de résolution des aléas d'un déploiement réel (ordonnanceur, entrées-sorties, pile réseau) et rend chaque mesure reproductible au bit près ; il a pour contrepartie que les latences réseau de bout en bout ne sont pas observables, point sur lequel nous revenons en section~\ref{subsec:menaces}.
+
+\begin{table}[htbp]
+\centering
+\caption{Configuration de la plateforme expérimentale}
+\label{tab:testbed}
+\begin{tabular}{|p{4.5cm}|p{9cm}|}
+\hline
+\textbf{Élément} & \textbf{Configuration} \\
+\hline
+Machine hôte & Intel Xeon Silver 4210R, 2 cœurs logiques, 2{,}4 GHz, 16 Go \\
+\hline
+Système d'exploitation & Ubuntu 24.04 LTS (noyau 6.8) \\
+\hline
+Environnement d'exécution & Python 3.12, un seul processus, aucune dépendance externe \\
+\hline
+Modèle des répliques & Un serveur FIFO par nœud ; temps de service par type d'événement calibrés sur la machine hôte (écriture locale 24{,}7 \(\mu\)s, réception 15{,}1 \(\mu\)s, arbitrage LWW 15{,}9 \(\mu\)s, vectoriel 17{,}9 \(\mu\)s, CRDT 24{,}1 \(\mu\)s, règle métier 17{,}0 \(\mu\)s) \\
+\hline
+Modèle du réseau & Latence 10 ms aller simple (20 ms RTT), gigue uniforme \(\pm\) 2 ms, diffusion asynchrone à toutes les répliques, partitions par rétention puis relivraison des messages \\
+\hline
+Horloges & Dérive physique tirée dans \(\pm\) 50 ms par nœud ; horloge hybride logique (HLC) pour l'horodatage \\
+\hline
+Métadonnées comptées & Identifiant d'opération 10 octets, horodatage 8 octets, horloge vectorielle dense \(8N\) octets (VC-pur, CRDT-pur) ou éparse \(4 + 10 \times\) entrées (hybride), delta CRDT à sa taille encodée ; la valeur applicative n'est jamais comptée \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Charge de travail et protocole}
+
+\paragraph{Charge de travail.}
+Nous employons une charge synthétique inspirée du banc d'essai YCSB, paramétrée comme suit :
+
+\begin{itemize}
+    \item \textbf{Volume} : 33\,334 opérations par nœud, soit 100\,000 opérations par exécution à 3 nœuds ;
+    \item \textbf{Composition} : 50\,\% de lectures et 50\,\% d'écritures ;
+    \item \textbf{Espace de clés} : 10\,000 clés, dont 20\,\% déclarées de type CRDT (moitié compteurs, moitié ensembles), 10\,\% dotées d'une règle métier, et 70\,\% de registres opaques, dont un quart déclarés « perte tolérable » par l'application ; l'attribution des types aux clés est aléatoire uniforme ;
+    \item \textbf{Distribution d'accès} : loi de Zipf de paramètre \(\theta = 0{,}99\), afin de produire un point chaud réaliste et donc un taux de conflits non négligeable ;
+    \item \textbf{Débit soumis} : arrivées régulières en boucle ouverte, une opération toutes les 0{,}25 ms par nœud, soit 12\,000 op/s pour le cluster de référence à 3 nœuds ;
+    \item \textbf{Lectures-modifications-écritures} : chaque écriture est émise à partir de la version que le client vient de lire, ce qui permet de suivre la filiation des valeurs.
+\end{itemize}
+
+\paragraph{Protocole de mesure.}
+Chaque configuration est exécutée \textbf{5 fois} avec des graines distinctes, les mêmes graines étant réutilisées pour les quatre configurations, de sorte que les stratégies sont confrontées à des séquences d'opérations identiques. Les valeurs rapportées sont des \textbf{moyennes assorties de leur intervalle de confiance à 95\,\%}, calculé selon la loi de Student à 4 degrés de liberté ; les intervalles inférieurs à l'unité affichée sont omis. Les coûts de calcul sont rapportés en médiane, la distribution étant dissymétrique. Chaque fichier de résultats porte la configuration complète et la révision du code qui l'a produit.
+
+\subsection{Configurations comparées}
+
+Le framework hybride est confronté à trois lignes de base obtenues en forçant le moteur de résolution sur une stratégie unique, ce qui garantit que les différences observées proviennent bien de la stratégie et non de l'infrastructure :
+
+\begin{itemize}
+    \item \textbf{LWW-pur} : arbitrage systématique par horodatage hybride ; une écriture locale horodatée avant la version courante est elle-même écartée, comme dans Cassandra ;
+    \item \textbf{VC-pur} : détection par horloges vectorielles et arbitrage par vecteur dominant ; les versions concurrentes sont conservées en interne puis départagées de façon déterministe, sans être exposées à l'application ;
+    \item \textbf{CRDT-pur} : fusion CRDT lorsque le type le permet, repli sur l'arbitrage vectoriel sinon ;
+    \item \textbf{Hybride} : sélection adaptative complète (algorithme~\ref{alg:hybrid}), avec exposition des versions divergentes à l'application sur les clés non fusionnables.
+\end{itemize}
+
+\subsection{Métriques}
+
+Deux comptabilités distinctes sont tenues. La première, \emph{par écriture}, est établie sur l'état final convergé : elle suit chaque écriture jusqu'à son sort définitif et ne dépend pas du nombre de répliques qui l'ont observée. La seconde, \emph{par événement de résolution}, compte chaque décision prise par une réplique à la réception d'une opération ; elle sert à décrire le mélange de stratégies et les coûts. Le tableau~\ref{tab:metrics} définit les métriques, chacune étant rattachée à une question d'évaluation.
+
+\begin{table}[htbp]
+\centering
+\caption{Métriques d'évaluation et question associée}
+\label{tab:metrics}
+\small
+\begin{tabular}{|p{3.6cm}|p{8.2cm}|p{1.6cm}|}
+\hline
+\textbf{Métrique} & \textbf{Définition} & \textbf{Question} \\
+\hline
+Écriture en conflit & Écriture qu'au moins une réplique a observée concurrente d'une autre écriture de la même clé (oracle causal du simulateur) & --- \\
+\hline
+Perte silencieuse & Écriture en conflit dont l'effet a disparu de l'état final sans être fusionné, incorporé par une écriture ultérieure qui en descend, ni signalé à l'application & QE1 \\
+\hline
+Perte tolérée & Perte silencieuse sur une clé que l'application a explicitement déclarée « perte acceptable » & QE1 \\
+\hline
+Écriture signalée & Écriture en conflit exposée à l'application comme version divergente (\textit{sibling}) & QE1 \\
+\hline
+Inversions causales & Écritures dont l'effet a été remplacé par une écriture causalement antérieure, du fait de la dérive d'horloge & QE1 \\
+\hline
+Coût de réception & Temps de calcul médian du traitement d'une opération distante sans conflit, horloges et détection comprises & QE2 \\
+\hline
+Coût de résolution & Temps de calcul médian d'une résolution de conflit, stratégie comprise & QE2 \\
+\hline
+Coût de sélection & Temps de calcul médian de l'aiguillage vers une stratégie (hybride uniquement) & QE2 \\
+\hline
+Occupation simulée & Part du temps simulé pendant laquelle un nœud est occupé à traiter des événements & QE2, QE3 \\
+\hline
+Surcoût de métadonnées & Octets de métadonnées transportés par message répliqué & QE3 \\
+\hline
+Convergence & Délai entre la dernière écriture et le dernier changement d'état d'une réplique, toutes les répliques exposant alors le même état & QE2 \\
+\hline
+Correction sémantique & Proportion de résolutions conformes à la règle métier attendue & QE4 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Scénarios de conflit}
+
+Cinq scénarios sont conçus pour solliciter distinctement chaque branche de l'arbre de décision, ainsi que le comportement sous partition. Ils sont décrits dans le tableau~\ref{tab:scenarios}.
+
+\begin{table}[htbp]
+\centering
+\caption{Scénarios de conflit évalués}
+\label{tab:scenarios}
+\small
+\begin{tabular}{|p{1.1cm}|p{3.4cm}|p{5.6cm}|p{3.4cm}|}
+\hline
+\textbf{Id} & \textbf{Intitulé} & \textbf{Description} & \textbf{Branche sollicitée} \\
+\hline
+S1 & Compteur concurrent & Décréments simultanés de 100 compteurs de stock depuis 3 nœuds & CRDT (PN-Counter) \\
+\hline
+S2 & Registre opaque & Écritures concurrentes de 100 valeurs non structurées (profils utilisateur) & Horloges vectorielles, puis LWW \\
+\hline
+S3 & Ensemble partagé & Ajouts et suppressions concurrents dans 100 paniers d'achat & CRDT (OR-Set) \\
+\hline
+S4 & Réservation arbitrée & 1\,000 paires de réservations concurrentes sur la dernière place, avec priorité au membre fidélité & Règle métier \\
+\hline
+S5 & Partition réseau & Cluster de 5 nœuds (1 op/ms par nœud, 33 s) partitionné en deux groupes de 3 et 2 nœuds entre 5 s et 30 s, puis rétablissement & Toutes \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Résultats}
+
+Sur la charge de référence à 3 nœuds, chaque exécution compte environ 50\,000 écritures, dont \textbf{15\,870 (31{,}7\,\%) sont en conflit} avec au moins une autre écriture de la même clé. Ce taux élevé est une conséquence directe des paramètres déclarés : avec \(\theta = 0{,}99\), la clé la plus chaude reçoit un dixième des écritures, et à 12\,000 op/s avec 10 ms de latence, presque toute écriture sur une clé chaude est concurrente d'une autre. Il est identique pour les quatre configurations, qui rejouent les mêmes séquences, et constitue la base des pourcentages qui suivent.
+
+\subsubsection{QE1 --- Perte d'écritures et exactitude causale}
+
+Le tableau~\ref{tab:res_loss} rapporte, pour chaque configuration, le devenir des écritures en conflit.
+
+\begin{table}[htbp]
+\centering
+\caption{Devenir des écritures en conflit (3 nœuds, \(\approx\) 15\,870 écritures en conflit par exécution, moyenne sur 5 exécutions)}
+\label{tab:res_loss}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|p{2.0cm}|p{2.4cm}|p{2.0cm}|p{1.7cm}|p{1.7cm}|p{2.0cm}|p{1.7cm}|}
+\hline
+\textbf{Configuration} & \textbf{Pertes silencieuses} & \textbf{Pertes tolérées} & \textbf{Fusionnées} & \textbf{Signalées} & \textbf{Incorporées} & \textbf{Inversions causales} \\
+\hline
+LWW-pur   & 9\,902 \(\pm\) 217 (62{,}4\,\%) & 0 & 0 & 0 & 5\,933 & 9\,997 \\
+\hline
+VC-pur    & 8\,198 \(\pm\) 139 (51{,}7\,\%) & 0 & 0 & 0 & 7\,642 & 0 \\
+\hline
+CRDT-pur  & 7\,356 \(\pm\) 1\,571 (46{,}4\,\%) & 0 & 3\,152 & 0 & 5\,336 & 0 \\
+\hline
+\textbf{Hybride} & \textbf{0 (0\,\%)} & \textbf{1\,386 (8{,}7\,\%)} & \textbf{3\,152} & \textbf{7\,483 (47{,}2\,\%)} & \textbf{3\,825} & \textbf{0} \\
+\hline
+\end{tabular}
+\end{table}
+
+Quatre observations se dégagent. Premièrement, aucune stratégie n'« arbitre » la totalité des conflits : entre 34 et 48\,\% des écritures en conflit sont \emph{incorporées}, c'est-à-dire qu'une écriture ultérieure, émise après lecture de leur valeur, en porte l'effet dans l'état final. Le reste est perdu silencieusement pour LWW-pur (62\,\%) et VC-pur (52\,\%) : ces deux stratégies ne diffèrent pas sur le volume de la perte mais sur sa justesse. Les 9\,997 inversions causales de LWW-pur correspondent aux cas où la dérive d'horloge (\(\pm\) 50 ms, face à 10 ms de latence) a conduit à conserver une écriture pourtant causalement antérieure, erreur que les horloges vectorielles et le HLC éliminent par construction. Deuxièmement, CRDT-pur supprime la perte sur les 20\,\% de clés dotées d'un type fusionnable (3\,152 fusions), mais perd tout autant que VC-pur sur les registres opaques et les réservations ; l'intervalle de confiance large (\(\pm\) 1\,571) tient à l'attribution aléatoire des types : selon que la clé la plus chaude est ou non un compteur, le nombre de fusions varie du simple au triple. Troisièmement, la configuration hybride ne perd aucune écriture silencieusement sur les clés que l'application n'a pas déclarées tolérantes : les conflits non fusionnables sont soit résolus par une règle métier, soit explicitement signalés à l'application sous forme de versions divergentes, à la manière des \textit{siblings} de Dynamo~\cite{decandia2007dynamo}. Quatrièmement, les 1\,386 pertes tolérées portent exclusivement sur les registres opaques marqués « perte acceptable » (un quart des registres opaques), où l'hybride se replie sur LWW comme l'application l'a demandé.
+
+\textbf{L'hypothèse H1 est confirmée}, avec une nuance importante : l'absence de perte est obtenue pour près de la moitié des écritures en conflit (7\,483, soit 47\,\%) en \emph{déportant} la décision vers l'application plutôt qu'en la résolvant automatiquement. Seules 20\,\% sont fusionnées sans intervention.
+
+Le tableau~\ref{tab:strategy_mix} détaille la répartition des stratégies effectivement sélectionnées par le moteur hybride, par événement de résolution.
+
+\begin{table}[htbp]
+\centering
+\caption{Répartition des stratégies sélectionnées par le moteur hybride (3 nœuds, 27\,648 résolutions par exécution, toutes répliques confondues)}
+\label{tab:strategy_mix}
+\begin{tabular}{|p{4cm}|c|c|p{5cm}|}
+\hline
+\textbf{Stratégie retenue} & \textbf{Résolutions} & \textbf{Part} & \textbf{Coût médian de résolution} \\
+\hline
+Horloges vectorielles & 14\,657 & 53{,}0\,\% & 2{,}2 \(\mu\)s \\
+\hline
+CRDT & 5\,505 & 19{,}9\,\% & 8{,}9 \(\mu\)s \\
+\hline
+LWW & 4\,114 & 14{,}9\,\% & 1{,}2 \(\mu\)s \\
+\hline
+Règle métier & 3\,372 & 12{,}2\,\% & 1{,}9 \(\mu\)s \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small]
+% Axe
+\draw[->, thick] (0,0) -- (7.4,0) node[right, font=\footnotesize] {\%};
+\foreach \x/\l in {0/0, 1.5/25, 3/50, 4.5/75, 6/100}
+  \draw (\x,0) -- (\x,-0.12) node[below, font=\tiny] {\l};
+
+% Barres : 1 % = 0.06 cm
+\draw[fill=orange!55] (0,0.6) rectangle (3.18,1.2);
+\node[left, font=\footnotesize] at (-0.15,0.9) {Horloges vect.};
+\node[right, font=\tiny] at (3.25,0.9) {53,0 \%};
+
+\draw[fill=blue!45] (0,1.5) rectangle (1.194,2.1);
+\node[left, font=\footnotesize] at (-0.15,1.8) {CRDT};
+\node[right, font=\tiny] at (1.26,1.8) {19,9 \%};
+
+\draw[fill=red!45] (0,2.4) rectangle (0.894,3.0);
+\node[left, font=\footnotesize] at (-0.15,2.7) {LWW};
+\node[right, font=\tiny] at (0.96,2.7) {14,9 \%};
+
+\draw[fill=green!50] (0,3.3) rectangle (0.732,3.9);
+\node[left, font=\footnotesize] at (-0.15,3.6) {Règle métier};
+\node[right, font=\tiny] at (0.80,3.6) {12,2 \%};
+\end{tikzpicture}
+\caption{Part de chaque stratégie dans les résolutions effectuées par le moteur hybride}
+\label{fig:strategy_mix}
+\end{figure}
+
+La figure~\ref{fig:strategy_mix} montre que la branche vectorielle absorbe plus de la moitié des résolutions, alors que la branche CRDT n'en traite qu'un cinquième, part exactement égale à celle des clés de type CRDT dans l'espace de clés. Ce résultat s'explique par l'attribution aléatoire des types : rien ne concentre les compteurs sur les clés chaudes, et les 70\,\% de registres opaques, qui requièrent par défaut le suivi causal, dominent la contention. Le repli sur LWW (14{,}9\,\%) correspond aux registres déclarés tolérants ; il n'est mobilisé que lorsque l'application l'a autorisé. Une charge où les compteurs seraient concentrés sur les points chauds, comme un stock de produits phares, déplacerait ce mélange vers la branche CRDT ; le prototype permet cette variante, que nous n'avons pas retenue pour la charge de référence afin de ne pas favoriser l'hybride par construction.
+
+\subsubsection{QE2 --- Coût de calcul et convergence}
+
+\begin{table}[htbp]
+\centering
+\caption{Coûts de traitement sur la charge de référence (3 nœuds, médianes ; convergence moyenne \(\pm\) IC 95\,\%)}
+\label{tab:res_perf}
+\small
+\begin{tabular}{|p{2.5cm}|p{2.8cm}|p{2.8cm}|p{2.4cm}|p{2.8cm}|}
+\hline
+\textbf{Configuration} & \textbf{Réception sans conflit (\(\mu\)s)} & \textbf{Résolution d'un conflit (\(\mu\)s)} & \textbf{Occupation simulée} & \textbf{Convergence après la dernière écriture (ms)} \\
+\hline
+LWW-pur   & 2{,}3 & 0{,}8 & 11{,}1\,\% & 11{,}4 \(\pm\) 0{,}5 \\
+\hline
+VC-pur    & 6{,}8 & 2{,}1 & 11{,}3\,\% & 11{,}5 \(\pm\) 0{,}6 \\
+\hline
+CRDT-pur  & 7{,}7 & 1{,}0 & 11{,}2\,\% & 11{,}5 \(\pm\) 0{,}6 \\
+\hline
+\textbf{Hybride} & \textbf{7{,}7} & \textbf{2{,}2} & \textbf{11{,}4\,\%} & \textbf{11{,}5 \(\pm\) 0{,}6} \\
+\hline
+\end{tabular}
+\end{table}
+
+Le tableau~\ref{tab:res_perf} rapporte les coûts de calcul mesurés dans le processus de simulation, hors modèle réseau. La configuration hybride coûte autant que CRDT-pur à la réception et autant que VC-pur à la résolution : son surcoût par rapport à LWW-pur, un facteur 3 sur la réception d'une opération sans conflit (7{,}7 contre 2{,}3 \(\mu\)s), vient des horloges vectorielles et du HLC qu'elle maintient, non de l'aiguillage. Le coût de la \emph{sélection} elle-même est mesuré à \textbf{1{,}1 \(\mu\)s} médians par conflit, soit environ 10\,\% du traitement complet d'un conflit (réception 7{,}7 \(\mu\)s et résolution 2{,}2 \(\mu\)s) et moins de 2\,\% du budget de temps d'une opération à 12\,000 op/s. Ce coût est fixe : il ne dépend ni de la taille du cluster ni de la stratégie retenue. \textbf{L'hypothèse H2 est confirmée} pour ce qui est mesurable ici : l'aiguillage est marginal devant la stratégie qu'il sélectionne. En revanche, l'énoncé initial de H2 portait sur la latence d'écriture, que la simulation ne mesure pas ; nous reformulons l'hypothèse en termes de coût de calcul et renvoyons la mesure de latence à la phase de déploiement réel.
+
+À cette charge, l'occupation simulée est identique pour les quatre configurations (11\,\%) : aucune n'est saturée et les différences de coût unitaire n'affectent pas la convergence, qui survient dans tous les cas environ 11{,}5 ms après la dernière écriture, soit une latence de livraison (10 ms) plus la gigue. Le surcoût relatif de l'hybride apparaîtrait sous saturation, que la section suivante atteint en augmentant le nombre de nœuds.
+
+\subsubsection{QE3 --- Passage à l'échelle}
+
+Nous faisons varier la taille du cluster de 3 à 16 nœuds en maintenant constante la charge soumise par nœud (4 op/ms). Pour contenir le temps de simulation, qui croît comme le carré du nombre de nœuds, les exécutions à 8 et 16 nœuds portent sur 3\,334 opérations par nœud, soit le dixième du volume de référence ; le taux de conflit et les octets par message, qui sont des rapports, n'en dépendent pas. Le tableau~\ref{tab:res_scale} et la figure~\ref{fig:overhead} présentent les résultats. Le balayage à 32 nœuds, dont une exécution demande environ deux minutes par configuration et répétition, n'a pas été mené à terme et n'est pas rapporté.
+
+\begin{table}[htbp]
+\centering
+\caption{Surcoût de métadonnées (octets par message répliqué) et occupation simulée selon la taille du cluster (moyenne sur 5 exécutions ; intervalles inférieurs à 1 octet et 1 point)}
+\label{tab:res_scale}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|p{2.6cm}|c|c|c|c|c|c|c|}
+\hline
+\multirow{2}{2.5cm}{\textbf{Configuration}} & \multicolumn{3}{c|}{\textbf{Métadonnées (octets/message)}} & \multicolumn{3}{c|}{\textbf{Occupation simulée (\%)}} & \multirow{2}{1.6cm}{\textbf{Écritures en conflit}} \\
+\cline{2-7}
+ & \textbf{3} & \textbf{8} & \textbf{16} & \textbf{3} & \textbf{8} & \textbf{16} & \\
+\hline
+LWW-pur  & 18 & 18 & 18 & 11{,}1 & 26{,}1 & 50{,}5 & \multirow{4}{1.6cm}{31{,}7\,\% / 45{,}0\,\% / 52{,}8\,\%} \\
+\cline{1-7}
+VC-pur   & 42 & 82 & 146 & 11{,}3 & 27{,}1 & 53{,}1 & \\
+\cline{1-7}
+CRDT-pur & 40 & 73 & 124 & 11{,}2 & 26{,}9 & 52{,}5 & \\
+\cline{1-7}
+\textbf{Hybride} & \textbf{40} & \textbf{53} & \textbf{80} & \textbf{11{,}4} & \textbf{27{,}5} & \textbf{54{,}1} & \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small, scale=1.0]
+% Repère : x = 0..5 (N = 3, 8, 16 aux abscisses 0, 2, 4)
+%          y = octets / 20  (0..8 cm pour 0..160 octets)
+\draw[->, thick] (-0.2,0) -- (5.6,0) node[right, font=\footnotesize] {\(N\)};
+\draw[->, thick] (0,-0.2) -- (0,8.6) node[above, font=\footnotesize] {octets/message};
+
+\foreach \x/\l in {0/3, 2/8, 4/16}
+  \draw (\x,0) -- (\x,-0.12) node[below, font=\tiny] {\l};
+\foreach \y/\l in {0/0, 2/40, 4/80, 6/120, 8/160}
+  \draw (0,\y) -- (-0.12,\y) node[left, font=\tiny] {\l};
+\foreach \y in {2,4,6,8}
+  \draw[gray!25] (0,\y) -- (5.4,\y);
+
+% VC-pur : 42, 82, 146
+\draw[thick, red] (0,2.1) -- (2,4.1) -- (4,7.3);
+\foreach \p in {(0,2.1),(2,4.1),(4,7.3)} \fill[red] \p circle (2pt);
+\node[red, font=\footnotesize, right] at (4.1,7.3) {VC-pur};
+
+% CRDT-pur : 40, 73, 124
+\draw[thick, blue, dashed] (0,2.0) -- (2,3.65) -- (4,6.2);
+\foreach \p in {(0,2.0),(2,3.65),(4,6.2)} \fill[blue] \p circle (2pt);
+\node[blue, font=\footnotesize, right] at (4.1,6.2) {CRDT-pur};
+
+% Hybride : 40, 53, 80
+\draw[very thick, green!50!black] (0,2.0) -- (2,2.65) -- (4,4.0);
+\foreach \p in {(0,2.0),(2,2.65),(4,4.0)} \fill[green!50!black] \p circle (2pt);
+\node[green!50!black, font=\footnotesize, right] at (4.1,4.0) {Hybride};
+
+% LWW-pur : 18 partout
+\draw[thick, orange, dotted] (0,0.9) -- (4,0.9);
+\node[orange, font=\footnotesize, right] at (4.1,0.9) {LWW-pur};
+\end{tikzpicture}
+\caption{Évolution du surcoût de métadonnées par message en fonction du nombre de nœuds}
+\label{fig:overhead}
+\end{figure}
+
+La figure~\ref{fig:overhead} met en évidence le comportement recherché sur les métadonnées : le surcoût de VC-pur suit exactement la croissance linéaire prédite par la borne de Charron-Bost~\cite{charronbost1991concerning}, \(18 + 8N\) octets, passant de 42 à 146 octets par message entre 3 et 16 nœuds, soit un facteur \(3{,}5\). Sur la même plage, le surcoût de l'approche hybride ne progresse que d'un facteur \(2{,}0\), de 40 à 80 octets. Cet écart provient de deux mécanismes : le moteur n'envoie d'horloge vectorielle que pour les clés où la causalité est déclarée nécessaire, et il l'encode de façon éparse, en ne transportant que les entrées des nœuds ayant effectivement écrit la clé. À 3 nœuds, les deux configurations sont indiscernables (40 contre 42 octets) : l'encodage commun (identifiant et horodatage, 18 octets) domine, et une horloge éparse à 10 octets par entrée coûte autant qu'une horloge dense à 8 octets par nœud. Le bénéfice de l'approche n'apparaît donc qu'au-delà de quelques nœuds, et il est moins marqué que ne le laisserait attendre la seule comparaison des bornes asymptotiques. \textbf{L'hypothèse H3 est confirmée} sur la plage mesurée, de 3 à 16 nœuds.
+
+En revanche, l'occupation simulée n'avantage pas l'hybride. Chaque écriture étant livrée aux \(N - 1\) autres répliques, le travail de réception par nœud croît linéairement avec \(N\) à charge soumise constante : l'occupation passe de 11 à 54\,\% entre 3 et 16 nœuds pour toutes les configurations, LWW-pur compris, dont la réception coûte pourtant trois fois moins. Le coût de traitement est dominé par le nombre de messages, non par leur traitement unitaire, et les quatre configurations saturent au même point à quelques points près. Le taux d'écritures en conflit croît lui aussi avec le nombre de nœuds (31{,}7\,\% à 3 nœuds, 52{,}8\,\% à 16), davantage de répliques écrivant les mêmes clés chaudes dans la même fenêtre de latence.
+
+Nous soulignons que la croissance du surcoût hybride reste linéaire et non constante : les optimisations décrites en section~\ref{sec:hybrid_strategy} (vecteurs épars, sélection par clé) atténuent la pente sans la supprimer. Au-delà de quelques centaines de nœuds, une approche fondée sur des horloges bornées ou des \textit{dotted version vectors} deviendrait nécessaire.
+
+\subsubsection{QE4 --- Correction sémantique}
+
+Le scénario S4 confronte deux réservations concurrentes sur la dernière place disponible, l'une émanant d'un membre du programme de fidélité, l'autre non. La règle métier attendue est sans ambiguïté : le membre fidélité doit l'emporter, quel que soit l'ordre d'arrivée. Le tableau~\ref{tab:res_business} rapporte la proportion de résolutions conformes à cette attente sur 1\,000 instances du scénario, répétées 5 fois.
+
+\begin{table}[htbp]
+\centering
+\caption{Correction sémantique sur le scénario S4 (1\,000 instances, 5 répétitions)}
+\label{tab:res_business}
+\begin{tabular}{|p{3.2cm}|p{3.2cm}|p{7cm}|}
+\hline
+\textbf{Configuration} & \textbf{Résolutions correctes} & \textbf{Commentaire} \\
+\hline
+LWW-pur  & 49{,}1\,\% & Arbitrage temporel, indépendant du statut du client \\
+\hline
+VC-pur   & 50{,}0\,\% & Arbitrage causal, indépendant du statut du client \\
+\hline
+CRDT-pur & Non applicable & Aucun CRDT n'exprime la priorité « membre fidélité » \\
+\hline
+\textbf{Hybride} & \textbf{100\,\%} & Délégation à la règle métier enregistrée ; la réservation perdante est signalée à l'application \\
+\hline
+\end{tabular}
+\end{table}
+
+Les taux voisins de 50\,\% obtenus par LWW-pur et VC-pur ne traduisent pas une performance médiocre mais une \emph{indifférence structurelle} : ces stratégies n'ont aucun moyen d'accéder au statut du client et leur taux de succès est donc celui du hasard. Ce résultat n'est pas surprenant -- il est même attendu -- et il illustre précisément la limite que la branche métier vient combler. \textbf{L'hypothèse H4 est confirmée}, sous la réserve que la correction observée est entièrement imputable à la règle fournie par l'application, et non au framework lui-même : celui-ci garantit seulement que la règle est invoquée de façon déterministe sur toutes les répliques, et que la réservation écartée est conservée comme version signalée plutôt que perdue.
+
+\subsubsection{Validation par branche : scénarios S1 à S3}
+
+Les scénarios S1 à S3 isolent chaque branche sur 100 clés chaudes d'un même type, à 3 nœuds (\(\approx\) 5\,000 écritures). Sur les compteurs (S1) et les ensembles (S3), CRDT-pur et hybride fusionnent la totalité des conflits (3\,526 et 3\,508 fusions) sans aucune perte ni signalement, là où LWW-pur perd 2\,238 et 2\,212 écritures et VC-pur 1\,910 et 1\,903. Sur les registres opaques (S2), aucune fusion n'est possible : LWW-pur, VC-pur et CRDT-pur perdent respectivement 2\,243, 1\,892 et 2\,096 écritures, tandis que l'hybride n'en perd aucune mais en signale 2\,719 à l'application. Ces trois scénarios confirment que chaque branche se comporte comme prévu lorsqu'elle est seule sollicitée, et que le bénéfice de l'hybride sur les registres opaques est entièrement un bénéfice de signalement.
+
+\subsubsection{Comportement sous partition réseau}
+
+Le scénario S5 partitionne le cluster de 5 nœuds en deux groupes (3 et 2 nœuds) de la 5\textsuperscript{e} à la 30\textsuperscript{e} seconde d'une charge de 33 s, les écritures se poursuivant des deux côtés ; environ 150\,000 messages sont retenus puis livrés au rétablissement. Le tableau~\ref{tab:res_partition} rapporte le comportement à la réconciliation.
+
+\begin{table}[htbp]
+\centering
+\caption{Réconciliation après une partition de 25 s (5 nœuds, partition 3--2, \(\approx\) 83\,400 écritures dont 32\,000 en conflit, moyenne sur 5 exécutions)}
+\label{tab:res_partition}
+\small
+\begin{tabular}{|p{2.4cm}|p{3.0cm}|p{2.4cm}|p{1.6cm}|p{4.2cm}|}
+\hline
+\textbf{Configuration} & \textbf{Écritures perdues} & \textbf{Signalées} & \textbf{Inversions} & \textbf{État final} \\
+\hline
+LWW-pur  & 18\,927 \(\pm\) 248 (59\,\%) & 0 & 8\,453 & Convergent, écritures minoritaires écrasées \\
+\hline
+VC-pur   & 16\,542 \(\pm\) 129 (52\,\%) & 0 & 0 & Convergent, arbitrage causal exact \\
+\hline
+CRDT-pur & 14\,578 \(\pm\) 2\,248 (46\,\%) & 0 & 0 & Convergent, 6\,220 fusions sur les types supportés \\
+\hline
+\textbf{Hybride} & \textbf{0 (+ 2\,939 tolérées)} & \textbf{12\,135} & \textbf{0} & \textbf{Convergent, 6\,217 fusions} \\
+\hline
+\end{tabular}
+\end{table}
+
+Toutes les configurations convergent après rétablissement, ce qui valide la propriété (C3) de la proposition~1 en conditions dégradées : la partition ne crée pas de divergence durable, elle crée des pertes, et porte le taux d'écritures en conflit de 31{,}7 à 38{,}4\,\%. Le temps de convergence lui-même n'est pas discriminant dans notre modèle : la charge se poursuivant 3 s après le rétablissement, le dernier changement d'état survient, pour les quatre configurations, une latence de livraison après la dernière écriture ; la relivraison des 150\,000 messages retenus ne retarde la convergence d'aucune configuration de façon mesurable, le coût unitaire d'un message étant de quelques microsecondes. La « réconciliation plus lente » que nous anticipions pour l'hybride n'est donc pas observée en simulation ; elle ne pourrait provenir que du volume de métadonnées sur un réseau réel. L'intervalle large des pertes tolérées de l'hybride (\(\pm\) 2\,939) a la même origine que celui de CRDT-pur en QE1 : le type de la clé la plus chaude est tiré au sort à chaque répétition.
+
+\subsection{Synthèse}
+
+Le tableau~\ref{tab:verdict} récapitule le verdict porté sur chaque hypothèse.
+
+\begin{table}[htbp]
+\centering
+\caption{Synthèse du verdict sur les hypothèses de recherche}
+\label{tab:verdict}
+\small
+\begin{tabular}{|p{1.3cm}|p{4.4cm}|p{2.2cm}|p{6cm}|}
+\hline
+\textbf{Hyp.} & \textbf{Énoncé} & \textbf{Verdict} & \textbf{Réserve principale} \\
+\hline
+H1 & Élimination de la perte d'écritures & Confirmée & 47\,\% des écritures en conflit sont déportées vers l'application plutôt que résolues ; la perte reste autorisée sur les clés déclarées tolérantes \\
+\hline
+H2 & Surcoût de sélection marginal & Confirmée en coût de calcul & 1{,}1 \(\mu\)s par conflit ; la latence d'écriture de bout en bout n'est pas mesurée en simulation \\
+\hline
+H3 & Meilleur passage à l'échelle que VC-pur & Confirmée sur les métadonnées, de 3 à 16 nœuds & Croissance linéaire atténuée (facteur 2 contre 3,5), non bornée ; charge de traitement par nœud identique pour toutes les configurations \\
+\hline
+H4 & Résolution sémantiquement correcte & Confirmée & Correction imputable à la règle applicative, non au framework \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Menaces à la validité}
+\label{subsec:menaces}
+
+Conformément aux usages en génie logiciel expérimental, nous explicitons les limites méthodologiques de cette évaluation.
+
+\paragraph{Validité interne.}
+Les quatre configurations partagent le même code, le même simulateur et les mêmes graines aléatoires, ce qui écarte les biais d'implémentation croisée, et chaque exécution est reproductible à l'identique. Deux facteurs de confusion subsistent. D'une part, les temps de service sont des constantes calibrées par type d'événement sur la machine hôte ; ils ne rendent pas compte des effets de cache ni de la variabilité d'un processus réel. D'autre part, la dérive d'horloge à l'origine des 9\,997 inversions causales de LWW-pur est injectée artificiellement (\(\pm\) 50 ms, soit cinq fois la latence) ; une dérive inférieure à la latence réduirait fortement ce chiffre, mais non l'ordre des configurations.
+
+\paragraph{Validité externe.}
+Le banc d'essai est une simulation mono-processus et non un déploiement : les latences d'écriture, le débit soutenable et le comportement de la pile réseau ne sont pas observés, et les conclusions de QE2 et QE3 portent sur des coûts de calcul et un taux d'occupation modélisé. La charge de travail est synthétique. Le paramètre de Zipf \(\theta = 0{,}99\), le ratio lecture/écriture de 50/50 et surtout la composition de l'espace de clés (20\,\% de types CRDT, 10\,\% de règles métiers, 25\,\% de registres tolérants) déterminent directement la répartition observée en figure~\ref{fig:strategy_mix} et, par conséquent, l'avantage mesuré de l'approche hybride. L'attribution aléatoire des types aux clés rend en outre les résultats sensibles au type de la clé la plus chaude, comme en témoignent les intervalles de confiance de CRDT-pur. Une application dont les données seraient toutes des registres opaques verrait l'hybride se rapprocher de VC-pur, à la seule différence du signalement. Les résultats ne sauraient donc être extrapolés sans caractérisation préalable de la charge cible. De même, l'échelle explorée (au plus 16 nœuds) ne permet pas de conclure sur des déploiements plus larges.
+
+\paragraph{Validité de construction.}
+La métrique de « perte silencieuse » avantage par construction toute stratégie qui signale les conflits plutôt que de les trancher : l'hybride obtient un score nul en déportant 7\,483 décisions vers l'application, soit 47\,\% des écritures en conflit, ce qui constitue un transfert de charge et non une résolution. Nous rapportons donc systématiquement les deux colonnes (pertes et écritures signalées) afin que ce transfert reste visible, ainsi que la colonne « incorporées », sans laquelle les lignes de base paraîtraient perdre la totalité des conflits. De même, la « correction sémantique » du scénario S4 mesure la conformité à une règle que nous avons nous-mêmes définie ; elle valide le mécanisme de délégation, non la qualité de la règle. Enfin, le temps de convergence mesuré en S5 est borné par la charge, qui se poursuit après le rétablissement, et ne mesure pas la vitesse de réconciliation proprement dite.
+
+\paragraph{Validité des conclusions statistiques.}
+Cinq répétitions constituent un effectif faible. Les intervalles de confiance rapportés reposent sur une hypothèse de normalité que nous n'avons pas testée formellement, et aucun test d'hypothèse (Mann-Whitney, par exemple) n'a été conduit pour établir la significativité des écarts. Les différences inférieures à 5\,\% doivent en conséquence être interprétées avec prudence ; celles rapportées comme confirmant H1 et H4 sont d'un ordre de grandeur supérieur, celles de H3 à 3 nœuds ne le sont pas.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Analyse des résultats}
+
+L'évaluation dessine un profil cohérent : l'approche hybride ne domine aucune ligne de base sur son propre terrain, mais elle est la seule à ne s'effondrer sur aucun critère. LWW-pur reste imbattable en coût de traitement et en surcoût de métadonnées, VC-pur en exactitude causale, CRDT-pur en simplicité de fusion ; chacune, en revanche, échoue sur au moins une dimension -- perte de 62\,\% des écritures en conflit pour LWW, métadonnées linéaires en \(N\) pour VC, inapplicabilité aux invariantes métier et aux registres opaques pour CRDT. L'hybride paie ce compromis d'un coût de réception triple de celui de LWW-pur (7{,}7 contre 2{,}3 \(\mu\)s), imputable aux horloges vectorielles et au HLC qu'elle maintient, et d'un surcoût de métadonnées égal à celui de VC-pur à 3 nœuds, qui ne s'en détache qu'à partir de 8 nœuds.
+
+Ce résultat mérite d'être relativisé sur un point. Le gain principal de l'approche ne provient pas de la sophistication du mécanisme d'aiguillage -- dont le coût mesuré, 1{,}1 \(\mu\)s, est négligeable -- mais du simple fait de \emph{ne pas appliquer une stratégie unique à des données de natures différentes}. Une part substantielle du bénéfice observé serait donc atteignable par une configuration statique par clé, sans sélection dynamique. La valeur ajoutée propre de l'adaptativité réside dans les cas où le régime de contention évolue en cours d'exploitation, situation que notre protocole expérimental, à charge stationnaire, ne met pas en évidence. C'est une limite que nous assumons et qui oriente les travaux futurs.
+
+\subsection{Avantages du framework}
+
+\begin{itemize}
+    \item \textbf{Absence de perte silencieuse} : aucune écriture n'est écartée sans être fusionnée ou signalée, ce qui rend le comportement du système auditable.
+    \item \textbf{Dégradation progressive} : le repli hiérarchique garantit qu'un conflit trouve toujours une résolution, même en l'absence de règle métier ou de type CRDT.
+    \item \textbf{Coût proportionné} : le surcoût vectoriel n'est engagé que pour les données qui le justifient, ce qui atténue la borne linéaire des horloges vectorielles à l'échelle du système.
+    \item \textbf{Extensibilité} : l'ajout d'une stratégie se réduit à l'enregistrement d'un résolveur respectant (C2), sans modification du moteur.
+    \item \textbf{Traçabilité} : la journalisation systématique de la stratégie retenue pour chaque conflit permet l'audit \textit{a posteriori} et l'ajustement des heuristiques.
+\end{itemize}
+
+\subsection{Limites de l'approche}
+
+Nous identifions cinq limites, dont trois nous paraissent structurelles.
+
+\begin{enumerate}
+    \item \textbf{La convergence n'est pas garantie par construction} (limite structurelle). Comme l'établit la proposition~1, elle est conditionnée par la commutativité des règles métiers fournies par l'application -- propriété que le framework ne peut vérifier statiquement. Une règle mal écrite provoque une divergence permanente que seul un test empirique permet de détecter.
+    \item \textbf{Le transfert de décision vers l'application} (limite structurelle). Les 47\,\% d'écritures en conflit signalées plutôt que résolues reportent la complexité en aval. Le framework transforme un problème de cohérence en un problème d'interface applicative ; il ne le supprime pas.
+    \item \textbf{La borne des horloges vectorielles n'est pas franchie} (limite structurelle). L'approche atténue le coût en réduisant la \emph{fréquence} d'usage des vecteurs, sans modifier leur coût unitaire, borné inférieurement par le résultat de Charron-Bost~\cite{charronbost1991concerning}. Le passage à plusieurs centaines de nœuds reste hors de portée en l'état.
+    \item \textbf{La complexité de configuration}. Le bénéfice dépend d'un étiquetage correct de l'espace de clés (type de donnée, règle métier, criticité). Un étiquetage par défaut ramène le système au comportement de LWW-pur.
+    \item \textbf{Le périmètre de validation}. Le prototype n'implémente ni la reprise après panne byzantine, ni les transactions multi-clés ; les garanties énoncées ne valent que pour des opérations portant sur une clé unique.
+\end{enumerate}
+
+\subsection{Positionnement par rapport aux travaux existants}
+
+Le tableau~\ref{tab:positionnement} situe notre proposition par rapport aux principaux systèmes de la littérature.
+
+\begin{table}[htbp]
+\centering
+\caption{Positionnement du framework par rapport aux systèmes existants}
+\label{tab:positionnement}
+\small
+\begin{tabular}{|p{2.9cm}|p{3.2cm}|p{2.6cm}|p{5.2cm}|}
+\hline
+\textbf{Système} & \textbf{Stratégie} & \textbf{Sélection} & \textbf{Différence avec notre approche} \\
+\hline
+Bayou~\cite{terry1995managing} & Détection + procédure de fusion applicative & Statique, par opération & Résolution intégralement déléguée ; pas de repli automatique ni de stratégie technique intégrée \\
+\hline
+Dynamo~\cite{decandia2007dynamo}, Riak & Horloges vectorielles + \textit{siblings} & Statique & Divergence toujours exposée à l'application ; aucune fusion automatique \\
+\hline
+Cassandra~\cite{lakshman2010cassandra} & LWW par colonne & Aucune & Perte silencieuse systématique ; pas de détection de concurrence \\
+\hline
+CRDT / AntidoteDB~\cite{shapiro2011crdt} & Fusion par type de données & Statique, au typage & Convergence garantie mais aucune expression d'invariante métier \\
+\hline
+Spanner~\cite{corbett2013spanner} & Ordonnancement global (TrueTime) & Sans objet & Évite les conflits en amont, au prix d'une infrastructure d'horloges dédiée et d'une latence de commit accrue \\
+\hline
+\textbf{Notre framework} & \textbf{Quatre stratégies} & \textbf{Dynamique, par conflit} & \textbf{Combine repli automatique et délégation applicative sous conditions de convergence explicites} \\
+\hline
+\end{tabular}
+\end{table}
+
+La spécificité de notre contribution ne réside donc pas dans l'invention d'une nouvelle stratégie de résolution -- les quatre mobilisées sont connues -- mais dans leur \emph{composition hiérarchique gouvernée par des conditions de convergence explicites}. Bayou avait ouvert la voie de la résolution applicative, mais sans repli technique ; les CRDT ont apporté la garantie formelle, mais sans expressivité métier. Nous articulons les deux et énonçons précisément le prix de cette articulation.
+
+\subsection{Recommandations d'usage}
+
+Au vu des résultats, nous formulons les recommandations suivantes :
+
+\begin{itemize}
+    \item pour des données de télémétrie, de cache ou de journalisation, où la perte est tolérable : déclarer la clé tolérante, ce qui ramène l'hybride à LWW, dont le coût de traitement reste imbattable ;
+    \item pour des compteurs, ensembles et registres à forte contention : déclarer explicitement le type CRDT, qui absorbe la totalité des conflits de ces clés sans perte ni signalement ;
+    \item pour des données porteuses d'une invariante métier : enregistrer une règle applicative, en la validant systématiquement par test de commutativité ;
+    \item pour des clusters au-delà de la plage mesurée (16 nœuds) : désactiver la branche vectorielle par défaut et ne l'activer que sur les clés critiques identifiées.
+\end{itemize}
+
+\section{Travaux futurs}
+\label{sec:futur}
+
+Plusieurs directions prolongent naturellement ce travail.
+
+\paragraph{Vérification automatique des règles métiers.}
+La limite la plus critique identifiée est l'impossibilité de garantir la condition (C2) sur les règles fournies par l'application. Une piste consiste à vérifier statiquement la commutativité par interprétation abstraite ou par SMT solveur, à défaut de la tester empiriquement. Une alternative plus pragmatique serait de restreindre l'expression des règles à un langage dédié dont la commutativité serait garantie par construction.
+
+\paragraph{Réduction du coût causal.}
+Le remplacement des horloges vectorielles par des \textit{dotted version vectors} ou des horloges bornées permettrait de découpler le surcoût du nombre de nœuds, et donc de viser des déploiements de plusieurs centaines de répliques. L'intégration des \textit{delta-CRDT}~\cite{almeida2018delta} réduirait symétriquement le volume transmis par la branche CRDT.
+
+\paragraph{Adaptativité effective.}
+Notre protocole expérimental, à charge stationnaire, ne met pas en valeur l'intérêt propre de la sélection dynamique. Une évaluation sous charge non stationnaire, avec variation du régime de contention au cours de l'exécution, permettrait de mesurer le bénéfice réel de l'adaptativité par rapport à une configuration statique par clé.
+
+\paragraph{Apprentissage des heuristiques.}
+Les seuils de sélection sont aujourd'hui fixés manuellement. L'exploitation du journal des conflits pour ajuster automatiquement ces seuils -- par apprentissage par renforcement, par exemple -- constitue une extension naturelle, sous réserve de préserver la condition (C1) de déterminisme inter-répliques, ce qui impose que le modèle appris soit lui-même répliqué et convergent.
+
+\paragraph{Extension aux transactions multi-clés.}
+Le framework raisonne actuellement clé par clé. L'extension à des transactions portant sur plusieurs clés soulève la question du maintien d'invariantes transversales, pour laquelle les travaux sur les \textit{Highly Available Transactions} et les invariantes confluentes fournissent un point de départ.
+
+\paragraph{Validation en conditions réelles.}
+Enfin, une validation sur un déploiement géo-distribué réel, avec une charge applicative de production plutôt que synthétique, est nécessaire pour lever les menaces de validité externe identifiées en section~\ref{subsec:menaces}.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+La réplication multi-maître offre disponibilité et passage à l'échelle, mais reporte sur le système la charge d'arbitrer les écritures concurrentes. L'état de l'art propose pour cela des mécanismes éprouvés -- \textit{Last Write Wins}, horloges vectorielles, CRDT, transformation opérationnelle -- dont nous avons montré qu'aucun ne satisfait simultanément les exigences de non-perte, de coût maîtrisé, de passage à l'échelle et d'expressivité métier. Ce constat de complémentarité, et non de concurrence, a fondé notre proposition.
+
+Nous avons présenté un framework de réplication multi-maître organisé autour d'un moteur de résolution hybride qui sélectionne, pour chaque conflit et à partir des métadonnées de la donnée concernée, la stratégie la plus appropriée parmi quatre. Nous en avons décrit l'architecture en trois couches, formalisé l'algorithme de sélection, et surtout énoncé explicitement les trois conditions -- déterminisme de la sélection, commutativité des résolutions, diffusion à terme -- sous lesquelles la cohérence à terme forte est garantie. Un prototype en Python réalise le moteur de résolution et un simulateur à événements discrets qui en permet l'évaluation reproductible.
+
+L'évaluation expérimentale, conduite par simulation sur cinq scénarios de conflit et des clusters de 3 à 16 nœuds, confirme les quatre hypothèses dans les termes où nous les avons reformulées : sur une charge où près d'un tiers des écritures sont en conflit, l'approche élimine la perte silencieuse d'écritures là où LWW perd 62\,\% des écritures en conflit, pour un coût de sélection de 1{,}1 \(\mu\)s par conflit ; son surcoût de métadonnées croît d'un facteur 2 entre 3 et 16 nœuds là où celui des horloges vectorielles pures croît d'un facteur 3{,}5 ; et elle résout correctement des conflits porteurs d'une invariante métier que les autres stratégies traitent au hasard. La latence et le débit d'un déploiement réel restent à mesurer.
+
+Ces résultats appellent trois réserves que nous avons tenu à expliciter. D'abord, l'absence de perte est pour moitié obtenue en déportant 47\,\% des écritures en conflit vers l'application : le framework déplace la difficulté autant qu'il la résout. Ensuite, la garantie de convergence repose sur une propriété des règles métiers que le système ne peut vérifier automatiquement. Enfin, le bénéfice mesuré dépend étroitement de la composition de la charge, et une application dont toutes les données seraient des registres opaques n'en tirerait qu'un avantage marginal.
+
+La contribution de ce travail ne réside donc pas dans une nouvelle primitive de résolution, mais dans la démonstration qu'une \emph{composition hiérarchique} de primitives existantes, assortie de conditions de correction explicites, constitue un compromis exploitable pour la réplication multi-maître asynchrone. Les perspectives les plus prometteuses portent sur la vérification automatique des règles applicatives et sur le découplage du coût causal vis-à-vis de la taille du cluster.
+
+\section*{Remerciements}
+\addcontentsline{toc}{section}{Remerciements}
+
+L'auteur remercie l'École Doctorale Mathématiques et Informatique (EDMI) de l'Université Cheikh Anta Diop de Dakar pour le cadre de recherche mis à disposition, ainsi que les relecteurs pour leurs commentaires.
+
+%======================================================================
+%  BIBLIOGRAPHIE
+%  Format : environnement thebibliography (aucun fichier .bib requis).
+%  Pour migrer vers BibTeX : créer references.bib, remplacer ce bloc par
+%    \bibliographystyle{plain}
+%    \bibliography{references}
+%  puis compiler pdflatex -> bibtex -> pdflatex -> pdflatex.
+%======================================================================
+
+\addcontentsline{toc}{section}{Références}
+\begin{thebibliography}{99}
+
+\bibitem{almeida2018delta}
+P.~S. Almeida, A.~Shoker et C.~Baquero.
+\newblock Delta State Replicated Data Types.
+\newblock \textit{Journal of Parallel and Distributed Computing}, 111:162--173, 2018.
+
+\bibitem{anderson2010couchdb}
+J.~C. Anderson, J.~Lehnardt et N.~Slater.
+\newblock \textit{CouchDB: The Definitive Guide}.
+\newblock O'Reilly Media, 2010.
+
+\bibitem{bailis2013eventual}
+P.~Bailis et A.~Ghodsi.
+\newblock Eventual Consistency Today: Limitations, Extensions, and Beyond.
+\newblock \textit{ACM Queue}, 11(3):20--32, 2013.
+
+\bibitem{brewer2000towards}
+E.~A. Brewer.
+\newblock Towards Robust Distributed Systems.
+\newblock Dans \textit{Proceedings of the 19th Annual ACM Symposium on Principles of Distributed Computing (PODC)}, page~7, 2000. Exposé invité.
+
+\bibitem{charronbost1991concerning}
+B.~Charron-Bost.
+\newblock Concerning the Size of Logical Clocks in Distributed Systems.
+\newblock \textit{Information Processing Letters}, 39(1):11--16, 1991.
+
+\bibitem{corbett2013spanner}
+J.~C. Corbett, J.~Dean, M.~Epstein \textit{et al.}
+\newblock Spanner: Google's Globally Distributed Database.
+\newblock \textit{ACM Transactions on Computer Systems}, 31(3):8:1--8:22, 2013.
+
+\bibitem{decandia2007dynamo}
+G.~DeCandia, D.~Hastorun, M.~Jampani \textit{et al.}
+\newblock Dynamo: Amazon's Highly Available Key-value Store.
+\newblock Dans \textit{Proceedings of the 21st ACM Symposium on Operating Systems Principles (SOSP)}, pages 205--220, 2007.
+
+\bibitem{ellis1989concurrency}
+C.~A. Ellis et S.~J. Gibbs.
+\newblock Concurrency Control in Groupware Systems.
+\newblock Dans \textit{Proceedings of the ACM SIGMOD International Conference on Management of Data}, pages 399--407, 1989.
+
+\bibitem{fidge1988timestamps}
+C.~J. Fidge.
+\newblock Timestamps in Message-Passing Systems That Preserve the Partial Ordering.
+\newblock Dans \textit{Proceedings of the 11th Australian Computer Science Conference}, pages 56--66, 1988.
+
+\bibitem{gilbert2002brewer}
+S.~Gilbert et N.~Lynch.
+\newblock Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services.
+\newblock \textit{ACM SIGACT News}, 33(2):51--59, 2002.
+
+\bibitem{kleppmann2017json}
+M.~Kleppmann et A.~R. Beresford.
+\newblock A Conflict-Free Replicated JSON Datatype.
+\newblock \textit{IEEE Transactions on Parallel and Distributed Systems}, 28(10):2733--2746, 2017.
+
+\bibitem{kulkarni2014logical}
+S.~S. Kulkarni, M.~Demirbas, D.~Madappa, B.~Avva et M.~Leone.
+\newblock Logical Physical Clocks and Consistent Snapshotting in Globally Distributed Databases.
+\newblock Dans \textit{Proceedings of the 18th International Conference on Principles of Distributed Systems (OPODIS)}, pages 17--32, 2014.
+
+\bibitem{lakshman2010cassandra}
+A.~Lakshman et P.~Malik.
+\newblock Cassandra: A Decentralized Structured Storage System.
+\newblock \textit{ACM SIGOPS Operating Systems Review}, 44(2):35--40, 2010.
+
+\bibitem{lamport1978time}
+L.~Lamport.
+\newblock Time, Clocks, and the Ordering of Events in a Distributed System.
+\newblock \textit{Communications of the ACM}, 21(7):558--565, 1978.
+
+\bibitem{mattern1989virtual}
+F.~Mattern.
+\newblock Virtual Time and Global States of Distributed Systems.
+\newblock Dans \textit{Parallel and Distributed Algorithms}, pages 215--226. North-Holland, 1989.
+
+\bibitem{saito2005optimistic}
+Y.~Saito et M.~Shapiro.
+\newblock Optimistic Replication.
+\newblock \textit{ACM Computing Surveys}, 37(1):42--81, 2005.
+
+\bibitem{shapiro2011comprehensive}
+M.~Shapiro, N.~Preguiça, C.~Baquero et M.~Zawirski.
+\newblock A Comprehensive Study of Convergent and Commutative Replicated Data Types.
+\newblock Rapport de recherche RR-7506, INRIA, 2011.
+
+\bibitem{shapiro2011crdt}
+M.~Shapiro, N.~Preguiça, C.~Baquero et M.~Zawirski.
+\newblock Conflict-Free Replicated Data Types.
+\newblock Dans \textit{Proceedings of the 13th International Symposium on Stabilization, Safety, and Security of Distributed Systems (SSS)}, LNCS 6976, pages 386--400. Springer, 2011.
+
+\bibitem{sun1998operational}
+C.~Sun et C.~Ellis.
+\newblock Operational Transformation in Real-Time Group Editors: Issues, Algorithms, and Achievements.
+\newblock Dans \textit{Proceedings of the ACM Conference on Computer Supported Cooperative Work (CSCW)}, pages 59--68, 1998.
+
+\bibitem{taft2020cockroachdb}
+R.~Taft, I.~Sharif, A.~Matei \textit{et al.}
+\newblock CockroachDB: The Resilient Geo-Distributed SQL Database.
+\newblock Dans \textit{Proceedings of the ACM SIGMOD International Conference on Management of Data}, pages 1493--1509, 2020.
+
+\bibitem{terry1995managing}
+D.~B. Terry, M.~M. Theimer, K.~Petersen, A.~J. Demers, M.~J. Spreitzer et C.~H. Hauser.
+\newblock Managing Update Conflicts in Bayou, a Weakly Connected Replicated Storage System.
+\newblock Dans \textit{Proceedings of the 15th ACM Symposium on Operating Systems Principles (SOSP)}, pages 172--182, 1995.
+
+\bibitem{vogels2009eventually}
+W.~Vogels.
+\newblock Eventually Consistent.
+\newblock \textit{Communications of the ACM}, 52(1):40--44, 2009.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,146 @@
+\documentclass[12pt,a4paper]{article}
+
+% Encodage et langue
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+
+% Mathématiques
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+% Graphiques et liens
+\usepackage{graphicx}
+\usepackage[colorlinks=true, linkcolor=blue]{hyperref}
+
+% Table des matières (pour un sommaire plus détaillé)
+\usepackage{tocloft}
+\setlength{\cftsecnumwidth}{2.5em}  % Ajuste la largeur pour les numéros de section
+\setlength{\cftsubsecnumwidth}{3em} % Ajuste pour les sous-sections
+
+% Titre et auteur
+\title{Framework de réplication multi-maître avec stratégie hybride de résolution de conflits}
+\author{Ousmane Sankhare}
+\date{Juin 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Les systèmes de bases de données distribuées utilisent la réplication afin d'améliorer la disponibilité, la tolérance aux pannes et les performances. Cependant, la réplication multi-maître introduit des conflits lorsque plusieurs nœuds modifient simultanément les mêmes données. Cet article propose un framework de réplication multi-maître basé sur une stratégie hybride de résolution de conflits combinant les horodatages, les horloges vectorielles et les règles métiers. L'objectif est d'améliorer la cohérence des données tout en conservant les avantages de la réplication asynchrone.
+\end{abstract}
+
+% Table des matières
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+Les systèmes de bases de données distribuées occupent aujourd'hui une place centrale dans les architectures modernes, notamment avec l'essor des applications web, mobiles et des services cloud. Afin d'améliorer la disponibilité, la tolérance aux pannes et les performances, ces systèmes reposent largement sur des mécanismes de réplication des données entre plusieurs nœuds.
+
+Parmi les différentes approches de réplication, la réplication multi-maître permet à plusieurs nœuds d'un système de lire et d'écrire simultanément les données. Cette approche améliore fortement la disponibilité et la scalabilité, mais introduit un défi majeur : la gestion des conflits d'écriture concurrente. En effet, lorsque plusieurs modifications sont effectuées simultanément sur les mêmes données dans des sites différents, des incohérences peuvent apparaître lors de la synchronisation.
+
+Pour résoudre ce problème, plusieurs techniques ont été proposées dans la littérature, notamment les approches basées sur le principe \textit{Last Write Wins (LWW)}, les horloges vectorielles, les CRDT (\textit{Conflict-free Replicated Data Types}) ou encore les transformations opérationnelles. Cependant, chacune de ces solutions présente des limites : certaines privilégient la simplicité au détriment de la précision, tandis que d'autres deviennent complexes ou coûteuses à mettre en œuvre dans des environnements fortement distribués.
+
+Dans ce contexte, cet article propose un framework de réplication multi-maître basé sur une stratégie hybride de résolution de conflits. L'objectif est de combiner plusieurs approches complémentaires, notamment les règles métiers, les horodatages et les dépendances causales, afin d'améliorer la cohérence des données tout en conservant de bonnes performances et une forte disponibilité.
+
+Le reste de cet article est structuré comme suit : la Section 2 présente l'état de l'art des techniques de réplication et de gestion des conflits. La Section 3 définit la problématique. La Section 4 décrit le framework proposé. La Section 5 détaille la stratégie hybride de résolution des conflits. La Section 6 présente l'implémentation du prototype, suivie de l'évaluation expérimentale en Section 7. Enfin, la Section 8 conclut et propose des perspectives de recherche.
+
+\section{État de l'art}
+
+\subsection{Bases de données distribuées}
+
+\subsection{Réplication maître-esclave}
+
+\subsection{Réplication multi-maître}
+
+\subsection{Techniques existantes de résolution de conflits}
+
+\begin{itemize}
+\item Last Write Wins (LWW)
+\item Vector Clocks
+\item CRDT
+\item Operational Transformation
+\end{itemize}
+
+\subsection{Limites des approches existantes}
+
+\section{Problématique}
+
+\subsection{Conflits de mise à jour concurrente}
+
+\subsection{Défis de la cohérence dans les systèmes distribués}
+
+\subsection{Motivations de l'approche hybride}
+
+\section{Framework proposé}
+
+\subsection{Architecture générale}
+
+\subsection{Composants du système}
+
+\begin{itemize}
+\item Gestionnaire de réplication
+\item Détecteur de conflits
+\item Gestionnaire de métadonnées
+\item Moteur de résolution hybride
+\end{itemize}
+
+\subsection{Flux de synchronisation des données}
+
+\section{Stratégie hybride de résolution des conflits}
+
+\subsection{Résolution basée sur les règles métiers}
+
+\subsection{Résolution basée sur les horodatages}
+
+\subsection{Résolution basée sur les horloges vectorielles}
+
+\subsection{Algorithme hybride proposé}
+
+\section{Implémentation du prototype}
+
+\subsection{Architecture logicielle}
+
+\subsection{Technologies utilisées}
+
+\begin{itemize}
+\item FastAPI
+\item PostgreSQL
+\item Redis ou RabbitMQ
+\item Docker
+\end{itemize}
+
+\subsection{Description des API de réplication}
+
+\section{Évaluation expérimentale}
+
+\subsection{Environnement de test}
+
+\subsection{Scénarios de conflits}
+
+\subsection{Métriques d'évaluation}
+
+\begin{itemize}
+\item Temps de réplication
+\item Taux de conflits détectés
+\item Taux de conflits résolus
+\item Cohérence finale des données
+\end{itemize}
+
+\subsection{Résultats obtenus}
+
+\section{Discussion}
+
+\subsection{Analyse des performances}
+
+\subsection{Avantages du framework}
+
+\subsection{Limites de l'approche}
+
+\section{Travaux futurs}
+
+\section{Conclusion}
+
+\end{document}

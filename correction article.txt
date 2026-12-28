@@ -1,0 +1,45 @@
+Dear Ousmane Sankhare,
+
+I am writing to inform you that, following a thorough review process, the editorial board has decided not to proceed with the publication of your manuscript, (#20172 - Multi-Master Replication Framework with a Hybrid Conflict Resolution Strategy: Design and Experimental Evaluation of an Adaptive Conflict Resolution Method.), submitted on November 18, 2026
+
+While we appreciate the opportunity to consider your work, we regret to inform you that your submission has been declined on this occasion.
+
+Please find the reviewers' specific feedback and assessments below
+
+
+Reviewer 1
+
+Originality of the research presented
+Votre avis
+moderately original
+Technical correctness
+Votre avis
+major correction needed
+Relationship to previous research
+Votre avis
+needs to be better explained
+Significance to the progress in the field
+Votre avis
+moderately significant
+Clarity of the presentation
+Votre avis
+average
+Organization
+Votre avis
+average
+English language
+Votre avis
+good
+Length (in relation to its content)
+Votre avis
+too long
+Is the paper self-contained?
+Votre avis
+Yes
+Detailed review
+Votre avis
+average
+Commentaire
+Commentaires des rédacteurs en chef :
+
+Nous vous remercions de votre soumission. Cependant la proposition de 52 pages doit être significativement réduite (20-30 pages) pour respecter les standards attendus de la revue et bien circonscrire la contribution, son positionnement par rapport à la littérature et l’évaluation des résultats au regard de cet état de l’art notamment. Nous vous invitons à resoumettre en respectant de tels standards.

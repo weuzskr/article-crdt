@@ -1,0 +1,1150 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\renewcommand{\abstractname}{Résumé}
+\renewcommand{\refname}{Références}
+\renewcommand{\tablename}{Tableau}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{geometry}
+\geometry{margin=2.6cm}
+\usepackage{microtype}
+\linespread{1.35}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+\setlength{\emergencystretch}{2em}
+\title{Framework de réplication multi-maître avec stratégie hybride de résolution de conflits}
+\author{Ousmane Sankhare}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+La réplication multi-maître permet de poursuivre les écritures sur plusieurs
+répliques, au prix de conflits lorsque des modifications sont concurrentes.
+Nous étudions un mécanisme qui choisit une méthode de résolution selon les
+propriétés de la donnée et les exigences de l'application. Il combine règles
+métiers, types de données répliqués sans conflit (CRDT), information causale et
+horodatage. Un prototype Python évalué par simulation à événements discrets
+compare ce mécanisme à trois configurations à stratégie dominante unique.
+Dans la charge de référence, l'hybride ne présente aucune perte silencieuse
+sur les écritures dont la perte est interdite. Ce résultat inclut cependant
+des versions divergentes signalées à l'application et des pertes explicitement
+autorisées. La sélection ajoute un coût de calcul et les métadonnées restent
+variables avec la taille du cluster. Les conclusions portent sur les scénarios
+simulés et dépendent des règles déclarées pour les clés.
+
+\medskip
+\noindent\textbf{Mots-clés} : réplication optimiste, multi-maître, conflits
+concurrents, causalité, CRDT, simulation.
+\end{abstract}
+
+\section{Introduction}
+Une base répliquée conserve plusieurs copies des données pour assurer leur
+disponibilité et rapprocher les accès des utilisateurs. Dans un système
+multi-maître, plusieurs répliques acceptent des écritures. Lorsque les
+modifications sont propagées de manière asynchrone, deux clients peuvent
+modifier la même donnée avant d'avoir reçu la modification de l'autre.
+La convergence des copies exige alors une politique de traitement des
+versions concurrentes.
+
+Le choix de cette politique dépend de la nature de la donnée. Un compteur
+peut additionner des contributions concurrentes. Une description libre peut
+nécessiter une décision humaine. Une préférence d'affichage peut accepter
+qu'une valeur en remplace une autre. Une politique uniforme impose le même
+compromis à ces trois cas. La réplication optimiste et les mécanismes de
+résolution applicative fournissent déjà des moyens de traiter cette diversité
+\cite{saito2005optimistic,terry1995managing}.
+
+Nous posons la question suivante : comment sélectionner une méthode de
+résolution en fonction des propriétés déclarées des données, et quels effets
+ce choix produit-il sur les pertes observables et le coût de traitement ?
+L'étude examine une sélection déterministe parmi quatre familles de méthodes.
+Elle mesure séparément le devenir des écritures et les décisions prises par
+les répliques, car une même écriture peut être observée sur plusieurs sites.
+
+La contribution comprend une architecture de sélection par clé, une
+description des conditions nécessaires à la convergence et un prototype
+instrumenté. L'évaluation compare quatre configurations sur des charges
+synthétiques communes. Elle distingue explicitement la conservation des
+versions, leur fusion et leur exposition à l'application. La portée des
+résultats est limitée au modèle de simulation utilisé.
+
+\section{Travaux connexes}
+\subsection{Réplication optimiste et conflits}
+La réplication optimiste autorise des modifications locales avant leur
+propagation \cite{saito2005optimistic}. Elle réduit la nécessité de coordonner
+chaque écriture, tout en reportant une partie du travail sur la réconciliation.
+La convergence indique que les répliques finissent par présenter un état
+compatible après livraison des mises à jour. Elle ne garantit pas à elle
+seule que toutes les intentions des utilisateurs ont été préservées.
+
+Dans Bayou, les écritures comportent des tests de dépendance et des procédures
+de fusion propres à l'application \cite{terry1995managing}. Cette approche
+montre l'intérêt d'une interprétation des conflits fondée sur le domaine.
+Dynamo conserve des versions concurrentes et permet leur rapprochement par
+l'application \cite{decandia2007dynamo}. La proposition étudiée reprend ces
+principes de délégation et de conservation des versions. Son objet est
+l'organisation explicite du choix entre plusieurs méthodes selon les
+métadonnées d'une clé.
+
+\subsection{Ordre temporel et causalité}
+LWW, pour \textit{Last Write Wins}, retient la valeur associée au plus grand
+horodatage selon un ordre total. Cette règle est simple à appliquer, mais
+une horloge physique décalée peut donner la priorité à une écriture plus
+ancienne. L'ordre des événements distribués et la relation de causalité
+doivent donc être distingués \cite{lamport1978time}.
+
+Les horloges vectorielles représentent une connaissance des événements
+par origine \cite{fidge1988timestamps,mattern1989virtual}. Deux vecteurs
+comparables permettent d'identifier une relation de précédence. Des vecteurs
+incomparables indiquent une concurrence dans le modèle considéré. Cette
+information ne fournit pas, à elle seule, une règle métier pour départager
+deux valeurs. Le coût de représentation dépend du nombre de composantes
+\cite{charronbost1991concerning}.
+
+Les horloges hybrides logiques associent une composante physique et une
+composante logique \cite{kulkarni2014logical}. Elles offrent un ordre utile
+pour les événements qui propagent correctement leur contexte. Elles ne
+permettent pas de déduire la concurrence à partir du seul ordre des valeurs.
+
+\subsection{Types fusionnables}
+Les CRDT définissent des structures dont les règles de mise à jour ou de
+fusion permettent la convergence sous des hypothèses précises de livraison
+\cite{shapiro2011crdt,shapiro2011comprehensive}. Un compteur répliqué peut
+conserver des contributions par origine. Un ensemble répliqué peut représenter
+les ajouts et les suppressions avec les métadonnées nécessaires. La sémantique
+de fusion doit correspondre au type et aux opérations autorisées.
+
+Les CRDT à état différentiel réduisent la quantité de données propagées dans
+certains cas \cite{almeida2018delta}. Des structures plus riches, comme les
+objets JSON répliqués, nécessitent des règles adaptées à leur structure
+\cite{kleppmann2017json}. Une transformation opérationnelle constitue une
+autre famille de méthodes, particulièrement étudiée pour l'édition
+collaborative \cite{ellis1989concurrency,sun1998operational}. Elle reste hors
+du prototype évalué ici.
+
+\subsection{Positionnement}
+Le mécanisme proposé ne crée ni une nouvelle horloge ni un nouveau CRDT.
+Il organise leur emploi avec des règles applicatives et un repli temporel.
+Bayou fournit un précédent direct pour les procédures applicatives et Dynamo
+pour l'exposition de versions concurrentes. Le point étudié ici est le
+comportement d'une politique de sélection commune lorsque des clés de
+différentes catégories coexistent. La comparaison expérimentale porte sur
+des variantes du même prototype. Elle ne constitue pas une comparaison
+directe avec des déploiements de Bayou ou de Dynamo.
+
+Des travaux sur la cohérence adaptent déjà le traitement aux exigences
+de l'application. RedBlue distingue les opérations exécutables avec
+cohérence à terme de celles qui demandent une cohérence forte
+\cite{li2012redblue}. La confluence des invariants fournit un critère
+pour déterminer, dans un modèle donné, si des opérations concurrentes
+peuvent préserver un invariant sans coordination \cite{bailis2015coord}.
+Indigo s'appuie sur des invariants déclarés et propose des mécanismes
+de prévention ou de réparation des violations \cite{balegas2015indigo}.
+Ces travaux motivent une sélection sensible à la sémantique applicative.
+
+Notre politique choisit une méthode de traitement des versions par clé.
+Elle ne détermine pas automatiquement si une opération est
+confluent avec les invariants du domaine et ne fournit pas de protocole
+de coordination pour les opérations qui l'exigeraient. Sa contribution
+est une combinaison explicite de mécanismes existants et une comparaison
+de leurs coûts et du devenir des écritures dans un même simulateur.
+Une comparaison quantitative avec RedBlue ou Indigo demanderait des
+garanties et des charges comparables. Elle n'est pas réalisée ici.
+
+\paragraph{Périmètre de la contribution.}
+Les mécanismes de base sont issus de travaux antérieurs. Bayou propose
+des procédures de fusion applicatives associées aux écritures
+\cite{terry1995managing}. Dynamo conserve des versions et fait intervenir
+l'application dans leur rapprochement \cite{decandia2007dynamo}.
+RedBlue distingue des opérations selon leur besoin de cohérence forte
+\cite{li2012redblue}. Indigo traite des invariants déclarés et des
+mécanismes de prévention ou de réparation \cite{balegas2015indigo}.
+Notre contribution porte sur la sélection explicite, par métadonnées
+de clé, d'une stratégie de traitement des versions et sur son évaluation
+dans un environnement expérimental commun. Elle ne revendique ni un
+nouveau modèle de cohérence ni une détection automatique des invariants.
+Une contribution comparative plus forte demanderait une évaluation
+à garanties et interfaces d'exposition équivalentes.
+
+\subsection{Comparaison des mécanismes}
+Le tableau suivant résume les informations nécessaires à chaque méthode.
+Une même application peut avoir besoin de plusieurs de ces mécanismes
+simultanément. Les garanties présentées dépendent des hypothèses propres
+à chaque mécanisme.
+
+\begin{table}[htbp]
+\centering
+\caption{Informations et limites des méthodes étudiées.}
+\small
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+Méthode & Information utilisée & Limite principale \\
+\midrule
+LWW & Ordre total des horodatages & Une version concurrente peut être remplacée. \\
+Vecteurs & Connaissance par origine & La concurrence détectée exige une politique de traitement. \\
+CRDT & Structure et opérations du type & La fusion doit respecter la sémantique du type. \\
+Règle métier & Contexte de l'application & La correction dépend de la règle fournie. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Une distinction utile concerne la détection et la résolution. Détecter
+que deux opérations sont concurrentes ne permet pas de choisir leur effet
+final. Un système peut conserver les deux versions, les combiner ou en
+retenir une seule. À l'inverse, un ordre total permet de choisir une
+version même lorsque la relation causale n'est pas connue.
+
+Cette distinction guide le choix des mesures. Une base peut converger
+rapidement tout en supprimant une mise à jour importante pour son
+utilisateur. Une autre peut exposer deux versions et demander une
+intervention. Le second comportement rend le conflit visible, mais ajoute
+un travail qui doit être effectué ailleurs.
+
+\section{Modèle et méthode}
+\subsection{Hypothèses}
+Le système comporte $N$ répliques qui acceptent des opérations sur des
+clés. Chaque opération possède un identifiant, une clé, une valeur et des
+métadonnées d'ordre ou de causalité. Les messages peuvent être retardés.
+Dans les expériences, les messages retenus pendant une partition sont
+livrés après son rétablissement. Le modèle ne représente pas la perte
+définitive de messages.
+
+Pour deux versions de vecteurs $v$ et $w$, on écrit
+\[
+v \preceq w \quad\Longleftrightarrow\quad
+\forall i,\ v_i \leq w_i.
+\]
+Si $v \preceq w$ et $v \neq w$, la première version précède la seconde
+dans l'ordre représenté. Si ni $v \preceq w$ ni $w \preceq v$ ne sont vrais,
+les versions sont concurrentes. L'égalité demande un traitement distinct,
+notamment pour reconnaître les rediffusions.
+
+La métadonnée de clé décrit un éventuel résolveur métier, un type CRDT
+pris en charge et les exigences de causalité. Une clé opaque peut aussi
+être déclarée compatible avec la perte d'une version lors d'un arbitrage
+temporel. Ces déclarations sont supposées cohérentes entre répliques.
+La qualité du résultat dépend de leur adéquation au domaine.
+
+\subsection{Architecture}
+Le gestionnaire de réplication publie les opérations et traite leur
+réception. Le détecteur compare les versions disponibles. Le gestionnaire
+de métadonnées fournit les propriétés de la clé. Le moteur hybride choisit
+une méthode lorsque plusieurs versions concurrentes nécessitent une décision.
+Le stockage conserve la version courante et, lorsque la politique le prévoit,
+les versions divergentes.
+
+Une écriture locale est associée au contexte connu de la réplique puis
+propagée. À la réception, le système examine si la version reçue est
+antérieure, postérieure ou concurrente à une version connue. La résolution
+des versions concurrentes dépend ensuite de la catégorie de la clé.
+La publication d'une décision doit préserver les informations causales
+nécessaires aux traitements ultérieurs.
+
+\subsection{Ordre partiel et versions concurrentes}
+Supposons trois répliques et des vecteurs initialement nuls.
+Une écriture à la première réplique peut porter le vecteur
+$(1,0,0)$, tandis qu'une écriture indépendante à la deuxième porte
+$(0,1,0)$. Les deux vecteurs sont incomparables. Une opération qui
+observe les deux versions peut porter un contexte qui domine les deux,
+par exemple $(1,1,1)$ si elle est émise par la troisième réplique.
+Les coordonnées représentent ici des événements connus dans le modèle
+illustratif.
+
+La comparaison s'effectue composante par composante. Si la première
+version est dominée par la seconde, l'information disponible indique
+que la seconde intègre le contexte de la première. Si les vecteurs
+sont incomparables, aucune des deux versions ne contient toute
+l'information de l'autre. Une égalité de vecteurs demande de vérifier
+également l'identité de l'opération pour reconnaître une répétition.
+
+Le vecteur dense réserve une composante pour chaque origine possible.
+Une représentation éparse conserve les composantes utiles à la version.
+Elle réduit la taille lorsque peu d'origines interviennent, mais
+son coût dépend encore du nombre d'origines connues. La comparaison
+de deux représentations éparses doit considérer les composantes
+présentes dans l'une ou l'autre.
+
+L'information causale ne décrit pas l'intention de l'utilisateur.
+Deux modifications concurrentes d'un compteur et deux réservations de
+la même place peuvent avoir la même relation d'ordre. Leurs règles
+de traitement diffèrent parce que leurs contraintes applicatives
+diffèrent.
+
+\subsection{Sélection de la méthode}
+La politique suit un ordre de priorité fixe. Une règle métier enregistrée
+est choisie en premier. À défaut, le moteur choisit la fusion du type CRDT
+pris en charge, puis les vecteurs si le champ \texttt{causality\_required}
+est vrai. Dans les autres cas, il choisit LWW. Le champ
+\texttt{loss\_tolerant}, dérivé du type opaque et de l'absence d'exigence
+causale, sert à qualifier la perte.
+
+Pour les clés causales non fusionnables, le prototype conserve les
+versions concurrentes maximales en stockage. La lecture ordinaire
+renvoie la valeur gagnante. Les versions supplémentaires sont accessibles
+par le stockage interne, sans interface applicative complète de résolution.
+Le signalement comptabilisé ne garantit pas une décision de l'utilisateur.
+
+Le choix de priorité constitue une heuristique de conception. Il ne
+minimise pas un coût global mesuré en ligne. Une application qui change
+ses exigences doit adapter les métadonnées et vérifier la compatibilité
+des décisions prises avant et après ce changement.
+
+\subsection{Exemples de comportement}
+Considérons un compteur modifié indépendamment par deux répliques.
+Si chaque modification est représentée comme une contribution distincte
+dans un compteur répliqué, la fusion peut préserver les deux contributions.
+Le résultat dépend des règles du compteur et des conditions de livraison.
+Pour une chaîne de caractères opaque, la même addition n'a pas de sens
+général. La conservation des deux versions permet à l'application de
+demander une décision ou d'appliquer une règle propre au domaine.
+
+Dans un exemple de stock, deux décréments concurrents peuvent tous deux
+être représentés par un compteur approprié. La convergence du compteur ne
+suffit toutefois pas à empêcher une valeur négative. Garantir une borne
+globale exige des contraintes supplémentaires, par exemple une allocation
+de droits ou une coordination adaptée. Le moteur de sélection ne fournit
+pas automatiquement cette garantie.
+
+\subsection{Procédure de sélection}
+Pour une clé $k$, notons $m(k)$ sa description applicative et
+$\sigma(m(k))$ la méthode sélectionnée. La sélection intervient
+après identification d'une concurrence. La procédure suivante
+résume la politique étudiée.
+
+\begin{enumerate}
+  \item Lire la description de la clé et les versions concurrentes.
+  \item Si une règle métier est déclarée, lui transmettre les versions
+  et le contexte requis.
+  \item Sinon, si le type est fusionnable par un CRDT pris en charge,
+  appliquer la fusion définie pour ce type.
+  \item Sinon, si \texttt{causality\_required} est vrai, utiliser
+  les vecteurs pour la détection et l'arbitrage.
+  \item Sinon, choisir LWW.
+\end{enumerate}
+
+La troisième étape suppose que la représentation des versions contient
+les éléments nécessaires à la fusion. Une valeur finale de compteur,
+prise isolément, ne permet pas toujours de retrouver les contributions
+des origines. De même, un ensemble qui autorise des suppressions doit
+préciser comment distinguer un ajout ancien d'un ajout concurrent.
+
+Sur les clés causales, le signalement laisse à l'application la décision
+sur les versions concurrentes. Si elle produit une nouvelle valeur, cette écriture doit
+exprimer le contexte des versions qu'elle a prises en compte. Sans ce
+contexte, une ancienne version pourrait être interprétée comme une
+nouvelle concurrente lors d'une livraison tardive.
+
+La dernière étape repose sur une déclaration explicite. Deux valeurs
+peuvent être équivalentes pour une préférence d'affichage et différentes
+pour une commande commerciale. La décision d'autoriser une perte doit
+donc être prise au niveau de l'application. La priorité des branches
+ne constitue pas une estimation automatique de l'importance d'une valeur.
+
+\subsection{Coût et portée de la sélection}
+Une sélection fondée sur une description de clé effectue un nombre limité
+de tests dans la politique étudiée. Le coût de la résolution choisie
+reste distinct. Une comparaison vectorielle dépend du nombre de
+composantes représentées. Une fusion de structures dépend de leur taille
+et des opérations qu'elles contiennent. Le coût d'une règle métier
+dépend du calcul qu'elle effectue.
+
+Soit $C_s$ le coût de sélection et $C_{\rho}$ celui du traitement
+retenu. Une décomposition conceptuelle du coût d'une résolution est
+$C_s+C_{\rho}$, à laquelle s'ajoutent la détection, l'accès au stockage
+et l'éventuelle publication. Cette écriture ne suppose pas que les
+mesures CPU du prototype soient exactement additives. Les mesures sont
+prises dans des contextes d'exécution qui peuvent différer.
+
+L'intérêt de la sélection apparaît lorsque les propriétés des clés
+justifient des traitements différents. Si toutes les clés sont des
+compteurs, une fusion directe évite une sélection répétée. Si toutes les
+clés sont opaques et que la perte est acceptable, un arbitrage temporel
+peut être suffisant. Une charge mixte permet d'observer la combinaison
+des méthodes, tout en rendant les résultats sensibles à la composition
+de cette charge.
+
+\subsection{Conditions de convergence}
+\label{sec:convergence}
+On considère une exécution finie, suivie de la livraison des informations
+encore en transit. La propriété étudiée est l'égalité des états après
+réception des mêmes contributions. Elle ne garantit ni la préservation
+de tout invariant métier ni la conservation de chaque valeur écrite.
+
+\paragraph{Proposition conditionnelle.}
+Pour chaque clé $k$, supposons une représentation $S_k$ munie d'une
+jointure $\sqcup_k$ associative, commutative et idempotente, et d'un
+état initial commun. La politique choisie pour $k$ reste fixe sur toutes
+les répliques. Les modifications locales sont inflationnaires pour
+l'ordre $a\leq_k b$ défini par $a\sqcup_k b=b$. Chaque modification
+est finalement propagée sous forme d'état ou de fragment dont les
+jointures reproduisent son effet. Alors, après livraison des mêmes
+contributions, les répliques ont le même état pour $k$.
+
+\paragraph{Démonstration.}
+Notons $u_1,\ldots,u_m$ les contributions à la clé, représentées dans
+$S_k$. L'état obtenu à partir de l'état initial $s_0$ est
+\[
+s_0\sqcup_k u_1\sqcup_k \cdots\sqcup_k u_m.
+\]
+L'associativité permet de modifier le regroupement, la commutativité
+l'ordre et l'idempotence le nombre de répétitions. Toute réplique qui
+joint les mêmes contributions obtient donc le même résultat. La
+propagation éventuelle assure que les contributions nécessaires sont
+reçues après la fin des écritures. Pour plusieurs clés indépendantes,
+la jointure s'applique composante par composante. La conclusion porte
+sur les contributions effectivement produites dans cette exécution.
+
+\paragraph{Application aux branches.}
+Pour un compteur G, la jointure prend le maximum des compteurs par
+origine. Un compteur PN applique ce maximum aux deux ensembles de
+composantes. Une seule origine doit faire croître chaque composante.
+Pour un ensemble à suppression observée, l'union des identifiants
+d'ajout et celle des identifiants retirés définissent la jointure,
+sous réserve de conserver les informations de retrait nécessaires.
+Pour un registre LWW, le maximum d'un rang total unique fournit une
+jointure. L'ordre physique choisi peut toutefois contredire l'ordre
+causal.
+
+Pour une représentation multivaluée, soit $M(X)$ l'ensemble des versions
+maximales d'un ensemble fini $X$ selon l'ordre causal. La jointure est
+$A\sqcup B=M(A\cup B)$. Une version dominée dans $A\cup B$ ne peut
+redevenir maximale après l'ajout de $C$. Ainsi
+$M(M(A\cup B)\cup C)=M(A\cup B\cup C)$.
+La commutativité et l'idempotence suivent de l'union et de
+$M(A)=A$ pour une antichaîne. La lecture d'une valeur gagnante doit
+être une fonction déterministe de cette antichaîne.
+
+\paragraph{Invariant du front causal.}
+Pour une clé vectorielle, supposons que les versions distinctes aient
+des horloges distinctes et que leur comparaison représente l'ordre causal.
+Soit $H$ l'ensemble des versions déjà traitées. L'invariant visé est
+le stockage de $M(H)$, l'ensemble des éléments maximaux de $H$.
+Il est vrai pour le front vide. À la réception de $u$, si une version
+du front domine $u$, alors $M(H\cup\{u\})=M(H)$.
+Sinon, on retire les versions dominées par $u$, on garde celles qui
+lui sont concurrentes et on ajoute $u$. Le résultat est
+$M(H\cup\{u\})$. Une écriture locale qui incorpore tout le contexte
+causal connu domine le front précédent et peut le remplacer.
+Par induction, ces transitions conservent l'invariant sous les
+hypothèses indiquées. Le choix de la valeur exposée doit en outre être
+une fonction déterministe du front.
+
+\paragraph{Lois des jointures élémentaires.}
+Pour un compteur G, chaque composante est un entier naturel et la
+jointure prend le maximum composante par composante. Les trois lois
+de la jointure découlent de celles du maximum. Le compteur PN est
+un produit de deux compteurs G et hérite de ces lois.
+Pour un ensemble à suppression observée, l'état abstrait est une
+paire $(A,R)$ d'ensembles d'ajouts étiquetés et d'étiquettes retirées.
+La jointure prend l'union dans chaque composante. Les lois suivent
+donc de celles de l'union. La lecture exclut les étiquettes de $R$.
+Une suppression reçue avant l'ajout correspondant reste ainsi effective,
+si l'étiquette retirée est conservée. Un ajout concurrent portant une
+autre étiquette reste visible.
+
+Pour un registre LWW, le maximum est défini sur un rang total stable.
+Il faut qu'un même rang désigne une seule valeur, ou qu'un départage
+déterministe supplémentaire distingue les valeurs. Sans cette condition,
+deux valeurs différentes de même rang peuvent produire des résultats
+différents selon l'ordre de fusion. Ces arguments portent sur les
+représentations abstraites et les hypothèses indiquées.
+
+\paragraph{Règles métiers et limites.}
+Une règle binaire déterministe peut rester non associative. Par
+exemple, si $a$ l'emporte sur $b$, $b$ sur $c$ et $c$ sur $a$, le
+résultat de $(a\sqcup b)\sqcup c$ diffère de celui de
+$a\sqcup(b\sqcup c)$. Une règle qui retient le maximum d'un rang
+total stable satisfait les propriétés requises pour cet arbitrage.
+Une règle générale demande une justification propre.
+
+Dans le prototype, la règle de fidélité peut s'écrire comme le minimum
+lexicographique du quadruplet
+$(-f,t,n,q)$, où $f$ vaut 1 pour un membre de fidélité et 0 sinon,
+$t$ est la date de réservation ou, à défaut, l'horodatage de la
+version, $n$ l'identifiant du nœud et $q$ sa séquence d'opération.
+Si les dates sont comparables, les champs immuables et les couples
+$(n,q)$ uniques, cet ordre est total. Le minimum est alors associatif,
+commutatif et idempotent. Sur un front causal, cette règle choisit
+un gagnant parmi les versions maximales présentes. Elle ne garantit
+pas à elle seule un invariant global de réservation.
+
+La proposition suppose des horloges et des identifiants fidèles au
+modèle, une politique stable et une propagation suffisante. Elle ne
+constitue pas une preuve de bout en bout du programme. Il reste à
+établir que les écritures locales, les réceptions et les fragments
+propagés préservent ces hypothèses pour tous les historiques.
+Les tests de permutations et de répétitions couvrent des cas finis.
+Une convergence observée ne suffit pas à établir la préservation
+d'un invariant applicatif \cite{bailis2015coord}.
+
+\section{Prototype et protocole}
+\subsection{Simulation}
+Le prototype Python exécute les répliques dans un seul processus à l'aide
+d'une file d'événements. Le réseau simule une latence aller simple de
+10 ms et une gigue uniforme de $\pm 2$ ms. Le décalage physique est tiré
+dans une plage de $\pm 50$ ms par nœud. Les événements sont traités par
+des serveurs FIFO simulés. Les temps de service sont des constantes
+calibrées pour les catégories d'opérations.
+
+Ce dispositif sépare le coût de la logique de résolution des effets
+d'un déploiement distribué. Il ne mesure pas les délais d'un réseau réel,
+les entrées-sorties persistantes ni les variations de l'ordonnanceur.
+Les temps CPU instrumentés sont distincts des délais simulés. Les
+résultats de convergence sont exprimés dans le temps du simulateur.
+
+\subsection{Configurations}
+Les quatre modes partagent le même environnement et la même charge.
+LWW-pur arbitre par horodatage physique. VC-pur utilise les horloges
+vectorielles et un arbitrage déterministe des versions concurrentes.
+CRDT-pur fusionne les types supportés. Pour les autres, il utilise une
+détection vectorielle et un arbitrage LWW. Le mode hybride applique la sélection décrite plus haut
+et peut signaler des versions à l'application. Ces différences font
+partie du traitement comparé, notamment la politique d'exposition.
+
+\subsection{Charge et répétitions}
+La référence comporte trois nœuds et environ 100\,000 opérations,
+dont la moitié sont des écritures. Les 10\,000 clés sont accédées selon
+une distribution de Zipf de paramètre $0{,}99$. Vingt pour cent des clés
+sont de type CRDT et dix pour cent disposent d'une règle métier.
+Parmi les registres opaques, un quart autorise la perte d'une version.
+Les arrivées sont espacées de 0,25 ms par nœud. Une écriture peut
+dériver d'une lecture précédente afin de suivre sa filiation.
+
+Les résultats présentés proviennent d'une nouvelle campagne sur la
+révision \texttt{ea8f0da} du prototype. Elle comprend 120 exécutions
+pour la référence et les scénarios S1 à S5, puis 40 exécutions à 8 et
+16 nœuds. Les données brutes et résumés sont conservés dans
+\texttt{results/verification\_current} et
+\texttt{results/verification\_scale\_current} du prototype.
+
+Chaque configuration est évaluée sur cinq répétitions. Les graines
+permettent de comparer les modes sur des séquences communes. Les
+résumés de campagne fournissent des moyennes et des intervalles de
+confiance à 95\,\% calculés avec la loi de Student. Les coûts de calcul
+présentés sont des moyennes des médianes rapportées par répétition.
+La distribution aléatoire des types de clés peut modifier fortement
+les résultats lorsque les clés les plus sollicitées changent de type.
+
+Les scénarios complémentaires font varier les conditions de conflit et
+la taille du cluster. Le scénario de partition sépare cinq nœuds en
+groupes de trois et deux pendant 25 secondes. Les écritures continuent
+dans les deux groupes. Les mesures de taille doivent être lues avec
+les volumes de charge associés à chaque campagne.
+
+\subsection{Reproductibilité}
+Les fichiers JSON de campagne et les résumés CSV sont conservés dans le
+répertoire du prototype. Les configurations et la provenance de la
+révision sont enregistrées avec les résultats. Les tests ajoutés après la
+campagne ne changent pas la provenance des mesures déjà publiées.
+Depuis le répertoire du prototype, les commandes suivantes permettent
+de vérifier les tests et de lancer une campagne réduite dans un nouveau
+répertoire.
+\begin{quote}
+\small\ttfamily
+python -m pytest -q\\
+python -m experiments.run\_experiments --quick\\
+\hspace*{1em}--out results/essai\_academique
+\end{quote}
+La seconde commande doit être saisie sur une seule ligne.
+Le mode réduit sert à vérifier le fonctionnement. Il ne reproduit pas
+les volumes de la campagne de référence.
+
+\subsection{Mesures}
+Le simulateur classe les écritures en conflit à partir de l'état du nœud 0,
+de la filiation enregistrée et des signalements observés pendant la
+campagne. Une écriture peut être comptée comme signalée même si sa version
+n'est plus présente à la fin. La lecture ordinaire renvoie la valeur
+gagnante. Les catégories décrivent la comptabilité du simulateur et ne
+prouvent pas qu'une application a traité chaque version signalée.
+Les pertes autorisées sont comptées séparément.
+
+Les événements de résolution sont comptés par réplique. Leur nombre
+diffère donc du nombre d'écritures distinctes en conflit. Les coûts
+CPU sont rapportés en microsecondes. La taille des métadonnées est
+mesurée en octets par message selon le modèle d'encodage du prototype,
+hors valeur applicative. La convergence correspond au délai observé
+après la dernière écriture jusqu'au dernier changement d'état.
+
+\subsection{Lecture des indicateurs}
+Considérons deux écritures concurrentes sur un registre opaque. Si
+la première est remplacée et que sa valeur n'est plus accessible,
+elle contribue au compte des pertes selon la politique de la clé.
+Si les deux versions restent disponibles pour l'application, la
+version signalée est comptée comme telle. Cette distinction décrit
+l'interface observée par l'application.
+
+Une version peut aussi être incorporée dans une écriture ultérieure.
+Par exemple, un client lit une valeur puis la modifie. Si la nouvelle
+version conserve l'effet de la précédente, la comptabilité du
+simulateur utilise la filiation pour éviter une perte artificielle.
+Cette convention dépend du modèle de charge. Dans une application
+générale, la lecture d'une valeur suivie d'une écriture ne suffit pas
+toujours à établir que toute son intention a été préservée.
+
+Le nombre de résolutions sur les répliques est une autre unité de
+mesure. Une même écriture peut provoquer plusieurs décisions lors de
+sa diffusion. Une proportion de stratégies calculée par événement ne
+peut donc pas être additionnée directement à une proportion de pertes
+calculée par écriture. Les deux mesures répondent à des questions
+complémentaires sur le travail du système et le devenir des données.
+
+Le temps de convergence est sensible à l'instant choisi comme
+origine. Pour la référence, cet instant correspond à la dernière
+écriture. Pour la partition, il correspond au rétablissement du réseau.
+La charge pouvant continuer après ce rétablissement, les deux valeurs
+ne décrivent pas le même intervalle. Le protocole devrait isoler une
+phase sans nouvelles écritures pour mesurer spécifiquement la durée
+de réconciliation du stock de messages retenus.
+
+\subsection{Périmètre des comparaisons}
+Les modes sont exécutés dans le même simulateur. Ce choix réduit les
+différences liées au langage et à la modélisation du réseau. Il ne
+supprime pas les différences de garanties entre politiques.
+En particulier, le mode hybride peut exposer une version qu'une
+configuration à arbitrage unique conserve uniquement en interne.
+Une comparaison de pertes doit donc être interprétée avec cette
+différence d'interface.
+
+Le protocole emploie les mêmes graines pour les modes comparés.
+L'appariement vise à présenter des séquences de demandes comparables.
+La distribution des clés demeure une source de variation entre
+répétitions. Pour une distribution concentrée, une seule clé très
+fréquente peut modifier fortement le nombre de fusions ou de conflits
+signalés. Les moyennes doivent être lues avec leur dispersion.
+
+\subsection{Questions évaluées}
+Nous examinons quatre questions. La première concerne le devenir des
+écritures concurrentes. La deuxième porte sur le coût de sélection
+et de résolution. La troisième concerne l'évolution du volume de
+métadonnées avec le nombre de répliques. La quatrième examine
+l'application d'une règle métier explicite.
+
+Ces questions ne constituent pas une mesure unique de qualité.
+Une réduction des pertes peut augmenter le nombre de versions que
+l'application doit traiter. Une réduction des métadonnées peut
+nécessiter un traitement plus coûteux. Les résultats sont donc
+présentés séparément avant leur interprétation commune.
+
+\section{Résultats}
+\subsection{Devenir des écritures}
+Le tableau~\ref{tab:loss} présente les moyennes de la référence à trois
+nœuds. Environ 31,7\,\% des écritures sont observées en concurrence.
+Les nombres sont arrondis à l'unité et portent sur les écritures
+distinctes. Les pertes tolérées sont séparées des pertes silencieuses.
+
+\begin{table}[htbp]
+\centering
+\caption{Devenir des écritures en conflit, moyenne de cinq répétitions.}
+\label{tab:loss}
+\begin{tabular}{lrrrrr}
+\toprule
+Mode & Silencieuses & Tolérées & Fusionnées & Signalées & Inversions\\
+\midrule
+LWW & 9902 & 0 & 0 & 0 & 9996\\
+VC & 8198 & 0 & 0 & 0 & 0\\
+CRDT & 7358 & 0 & 3152 & 0 & 0\\
+Hybride & 0 & 1386 & 3152 & 7484 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les autres écritures en conflit sont exposées comme gagnantes ou
+classées comme incorporées dans des versions ultérieures. L'hybride
+compte comme signalées environ 47\,\% des écritures en conflit.
+Le résultat de zéro perte silencieuse ne signifie donc pas que chaque
+conflit a reçu une résolution automatique. Environ 8,7\,\% des écritures
+en conflit sont perdues avec l'autorisation déclarée par l'application.
+Une comparaison qui regrouperait ces pertes avec les pertes interdites
+répondrait à une autre question.
+
+Les inversions de LWW sont observées avec le décalage physique injecté
+dans cette expérience. Leur fréquence dépend du rapport entre ce décalage,
+la latence et la fréquence des opérations. Les modes qui utilisent
+l'information causale évitent les inversions mesurées dans ce modèle.
+Un arbitrage vectoriel déterministe peut cependant masquer à l'utilisateur
+une version concurrente conservée en interne. La métrique de perte
+silencieuse reflète ici ce qui reste accessible à l'application.
+
+\subsection{Choix et coût de traitement}
+Sur la référence, parmi les résolutions instrumentées du mode hybride,
+42,1\,\% utilisent les vecteurs, 48,2\,\% les CRDT et 9,7\,\% les règles
+métiers. Ces proportions sont des moyennes par répétition. Le traitement
+LWW des clés non causales passe directement par le détecteur temporel et
+n'est pas inclus dans ce compteur de résolutions. La valeur nulle du
+compteur LWW hybride ne signifie donc pas que cette branche est inutilisée.
+
+\begin{table}[htbp]
+\centering
+\caption{Coûts de calcul et convergence simulée à trois nœuds.}
+\label{tab:cost}
+\begin{tabular}{lrrr}
+\toprule
+Mode & Réception ($\mu$s) & Résolution ($\mu$s) & Convergence (ms)\\
+\midrule
+LWW & 2,04 & 0,70 & 11,4\\
+VC & 4,98 & 1,40 & 11,5\\
+CRDT & 5,88 & 2,18 & 11,4\\
+Hybride & 5,52 & 3,84 & 11,4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les coûts CPU du tableau~\ref{tab:cost} résument les médianes par
+répétition. La colonne réception correspond aux événements comptés
+\texttt{apply}, et ne couvre pas tous les traitements distants.
+La sélection hybride représente environ 0,94~$\mu$s par
+événement instrumenté. Ces mesures dépendent de la machine et de la
+précision de son compteur de temps. Le coût de résolution hybride reste supérieur
+à celui des trois modes de comparaison dans cette référence. Il faut
+tenir compte du travail effectué et de la fréquence des conflits pour
+interpréter cet écart.
+
+Les délais de convergence proches sont liés au réseau simulé et à
+la fin de la charge. Ils ne démontrent pas une égalité de latence dans
+un déploiement réel. Les mesures CPU dépendent également de la machine
+et de l'instrumentation. Un coût de sélection mesuré dans le processus
+Python ne constitue pas une mesure de débit maximal.
+
+\subsection{Taille du cluster}
+Le tableau~\ref{tab:scale} compare les métadonnées par message.
+Les chiffres à huit et seize nœuds proviennent de la campagne de taille.
+La référence à trois nœuds utilise 33\,334 opérations par nœud, contre 3\,334 à huit et seize nœuds. Les volumes diffèrent.
+Les tailles représentent un encodage modélisé et excluent la valeur.
+
+\begin{table}[htbp]
+\centering
+\caption{Métadonnées moyennes par message, en octets.}
+\label{tab:scale}
+\begin{tabular}{lrrr}
+\toprule
+Mode & 3 nœuds & 8 nœuds & 16 nœuds\\
+\midrule
+LWW & 18 & 18 & 18\\
+VC & 42 & 82 & 146\\
+CRDT & 40 & 73 & 124\\
+Hybride & 40 & 53 & 80\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La représentation vectorielle éparse réduit le volume moyen par rapport
+au vecteur dense de VC dans ces campagnes. Le coût hybride augmente
+néanmoins avec le nombre de nœuds. Une clé touchée par de nombreux
+sites peut accumuler davantage de composantes. La réduction constatée
+dépend donc de la distribution des origines et de la durée de vie des
+connaissances causales.
+
+L'occupation simulée passe d'environ 11,9\,\% à 56,8\,\% pour
+l'hybride entre trois et seize nœuds. Les volumes de charge diffèrent.
+À seize nœuds, elle atteint
+environ 53,1\,\% pour VC. L'économie de métadonnées ne se traduit pas
+par une baisse de l'occupation dans ce modèle. La diffusion vers tous
+les pairs augmente le nombre de livraisons à traiter par réplique.
+Les résultats ne permettent pas d'extrapoler un seuil de saturation
+pour une infrastructure différente.
+
+\subsection{Scénarios ciblés}
+Les scénarios S1 et S3 concentrent les accès respectivement sur des
+compteurs et des ensembles. Les configurations CRDT et hybride utilisent
+alors les mécanismes de fusion du type. Sur les registres opaques de S2,
+l'hybride conserve et signale des versions concurrentes. Le coût de
+traitement final par l'application reste à prendre en compte.
+
+Dans S4, deux clients se disputent la dernière place disponible.
+La règle applicative donne la priorité au membre du programme de fidélité.
+Sur 1000 instances par répétition, le mode hybride obtient 100\,\% de
+résultats conformes à cette règle. LWW et VC obtiennent respectivement
+environ 49\,\% et 50\,\%. Le mode CRDT est déclaré non applicable à
+cette mesure dans le protocole.
+
+Le résultat de S4 dépend de l'information fournie par la règle.
+Il montre que le moteur l'applique dans ce scénario. Il ne démontre
+aucune capacité à déduire une priorité métier à partir des seules
+horloges. Il ne garantit pas non plus qu'une réservation déjà annoncée
+à un client puisse être annulée sans conséquence pour l'application.
+
+\subsection{Partition réseau}
+Dans S5, les deux groupes de nœuds continuent à écrire pendant
+la partition. Les messages retenus sont livrés après le rétablissement.
+Les quatre modes convergent dans les exécutions rapportées. Les 160
+exécutions des deux campagnes indiquent une convergence selon le critère
+du simulateur.
+L'hybride compte en moyenne 2948 pertes tolérées et 12165 écritures
+signalées. LWW, VC et CRDT comptent respectivement environ 18917,
+16542 et 14609 pertes silencieuses selon la comptabilité de l'étude.
+
+Le délai rapporté depuis la fin de la partition est proche de
+3345 ms pour les quatre modes. Comme la charge se poursuit après le
+rétablissement, ce délai comprend principalement la durée restante de
+la charge. Il ne mesure pas isolément la durée de réconciliation.
+La livraison différée sans perte définitive et les temps de service
+fixes limitent la portée de cette observation.
+
+\subsection{Variabilité des résultats}
+Le tableau~\ref{tab:uncertainty} donne les demi-largeurs des
+intervalles à 95\,\% des pertes silencieuses. Ces intervalles sont
+calculés sur cinq répétitions. Pour l'hybride, la dispersion des
+versions signalées et des pertes tolérées est importante.
+
+\begin{table}[htbp]
+\centering
+\caption{Pertes silencieuses et intervalles à 95\,\% sur la référence.}
+\label{tab:uncertainty}
+\begin{tabular}{lrr}
+\toprule
+Mode & Moyenne & Demi-largeur \\
+\midrule
+LWW & 9902 & 216\\
+VC & 8198 & 139\\
+CRDT & 7358 & 1572\\
+Hybride & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pour l'hybride, les pertes tolérées valent $1386 \pm 2067$ et les
+versions signalées $7484 \pm 2963$. Une demi-largeur supérieure à la
+moyenne peut apparaître avec cette approximation de Student sur
+un petit échantillon. La borne négative qui en résulterait ne
+correspond pas à un nombre possible d'écritures. Ces intervalles
+décrivent la dispersion des moyennes estimées selon le protocole
+et ne constituent pas des bornes physiques.
+
+Les différences de dispersion s'expliquent en partie par la
+concentration des accès. Si une clé fréquemment sollicitée appartient
+à une catégorie fusionnable, elle peut produire de nombreuses fusions.
+Si elle appartient à une catégorie opaque, les mêmes accès peuvent
+engendrer des versions signalées ou des pertes autorisées.
+Une campagne stratifiée par type de clé aiderait à séparer cet effet
+de celui de la stratégie de résolution.
+
+\subsection{Comparaison des scénarios ciblés}
+Les résultats des scénarios homogènes permettent de vérifier le
+comportement des branches. Le tableau~\ref{tab:target} présente les
+moyennes des pertes silencieuses. Les scénarios S1 et S3 utilisent
+respectivement des compteurs et des ensembles. S2 utilise des
+registres opaques.
+
+\begin{table}[htbp]
+\centering
+\caption{Pertes silencieuses dans les scénarios homogènes.}
+\label{tab:target}
+\begin{tabular}{lrrr}
+\toprule
+Mode & S1 & S2 & S3 \\
+\midrule
+LWW & 2238 & 2242 & 2212\\
+VC & 1910 & 1892 & 1903\\
+CRDT & 0 & 2096 & 0\\
+Hybride & 0 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dans S1 et S3, les modes CRDT et hybride comptent environ 3525
+et 3511 fusions respectivement. Dans S2, l'hybride signale environ
+2719 écritures. La comparaison montre que le signalement modifie
+l'accessibilité des versions. Elle ne fournit pas le temps nécessaire
+à leur traitement par un utilisateur.
+
+L'écart entre les modes dans S4 tient à la disponibilité du critère
+de fidélité. La priorité est connue de la règle métier. Un ordre
+temporel ou causal ne représente pas ce critère. Le taux proche de
+la moitié pour les deux modes d'arbitrage est compatible avec la
+randomisation de l'ordre des clients dans ce scénario. Le résultat
+ne prédit pas leur taux sur une autre distribution de demandes.
+
+\subsection{Vérifications complémentaires bornées}
+Une vérification distincte des campagnes chiffrées examine la convergence
+sur 50 graines pour chacun des quatre modes. Elle utilise cinq nœuds en
+diffusion directe, 150 opérations mixtes par graine, une gigue de 5 ms,
+une probabilité de duplication de 0,3 et une partition entre deux groupes
+de 100 à 500 ms. Les 200 exécutions terminent avec zéro livraison en
+attente et un état identique selon le critère du simulateur.
+
+Un second test examine les 120 permutations de cinq versions causales
+pour chacun des modes vectoriel, CRDT et hybride. Les versions sont
+livrées dans des ordres opposés à deux répliques, avec répétition sur
+la première. Dans les 360 cas, les deux versions maximales attendues
+restent dans le front et les instantanés comparés sont égaux.
+
+Ces instantanés comparent la valeur canonique gagnante et les identifiants
+des versions secondaires. Ils ne comparent pas toutes les métadonnées
+internes. Le second test porte sur un front de versions opaques injectées
+et ne couvre pas les écritures locales intercalées. Ces vérifications
+complètent la proposition conditionnelle sans établir la convergence
+de tous les historiques possibles.
+
+\subsection{Exécution locale multiprocessus}
+Une campagne complémentaire exécute les répliques dans trois processus
+Python distincts, reliés par des files locales. Pour chacun des quatre modes,
+trois graines produisent 60 écritures par nœud, espacées de 1 ms dans le
+calendrier demandé. Les opérations portent sur des compteurs, des ensembles,
+des registres et des réservations. Les 12 exécutions aboutissent à des
+instantanés identiques entre répliques selon la représentation comparée.
+Les modes CRDT et hybride restituent également la somme attendue des
+incréments du compteur pour les trois graines. Les modes LWW et vectoriel
+convergent ici sans garantir cette conservation.
+
+Cette expérience utilise le prototype de réplication avec un transport
+local et un ordonnanceur de délais synthétiques. Elle ne couvre ni un
+réseau physique, ni la persistance, ni les pannes. Les temps de livraison
+enregistrés incluent l'attente dans les files locales et dépendent de
+l'ordonnancement du système. Trois répétitions ne suffisent pas à établir
+une comparaison robuste des performances.
+
+\paragraph{Contrôle des lois de fusion.}
+Le test \texttt{test\_crdt\_algebra\_exhaustive.py} énumère de petits
+espaces d'états pour les compteurs G et PN, l'ensemble à suppression
+observée et le registre LWW à rangs distincts. Il vérifie l'idempotence
+sur chaque état, la commutativité sur chaque paire et l'associativité
+sur chaque triplet de ces espaces. Un cas supplémentaire vérifie la
+réception d'une suppression avant son ajout et la visibilité d'un ajout
+concurrent. La suite complète compte 112 tests réussis. Cette
+énumération finie complète l'argument algébrique. Un autre test compare
+le front stocké aux maxima calculés indépendamment après chaque préfixe
+des 120 permutations de cinq versions, dans chacun des trois modes
+vectoriels concernés, avec répétition des livraisons. La vérification
+de tous les chemins d'exécution du prototype reste ouverte.
+
+\section{Discussion}
+\subsection{Interprétation}
+Les résultats mettent en évidence trois traitements distincts des
+écritures concurrentes. La fusion exploite la sémantique du type.
+Une règle métier sélectionne une décision selon un critère fourni.
+Le signalement conserve des alternatives pour un traitement ultérieur.
+Ces traitements peuvent coexister dans une même application.
+
+Le principal bénéfice observé porte sur la visibilité des conflits
+pour les clés déclarées sensibles à la perte. Le protocole compare
+aussi des politiques d'exposition différentes. Une partie de l'écart
+avec les modes de référence provient de cette différence. Il serait
+utile de comparer à des variantes qui exposent les mêmes versions et
+qui ne diffèrent que par le choix de la stratégie.
+
+La sélection fixe facilite l'explication de la décision pour une clé.
+Elle ne représente pas une optimisation continue des coûts. La
+configuration doit être maintenue par l'application et partagée de
+manière cohérente entre répliques. Une modification des règles pendant
+une partition demanderait un traitement explicite des versions de
+configuration.
+
+\subsection{Lien avec les travaux antérieurs}
+Comme Bayou, l'approche reconnaît que certaines décisions exigent
+une procédure propre à l'application \cite{terry1995managing}.
+Le mécanisme décrit ici porte sur la sélection par catégorie de clé.
+La comparaison ne porte pas sur les performances de Bayou.
+L'exposition de versions divergentes rejoint le principe de Dynamo
+\cite{decandia2007dynamo}. La politique étudiée associe cette
+possibilité à des branches de fusion et d'arbitrage.
+
+Les CRDT fournissent les propriétés de fusion pour les types qui les
+respectent \cite{shapiro2011crdt}. Le moteur dépend de ces propriétés
+et ne les établit pas pour une fonction métier arbitraire. Les
+horloges vectorielles fournissent une information complémentaire
+sur l'ordre partiel \cite{fidge1988timestamps,mattern1989virtual}.
+La représentation éparse réduit les octets comptés dans les scénarios
+étudiés. Elle conserve une dépendance au nombre de composantes actives.
+
+La contribution expérimentale réside dans l'observation conjointe du
+devenir des écritures, du coût de sélection et du volume de métadonnées
+sur une infrastructure commune. Une comparaison avec des systèmes
+complets nécessiterait des charges, des garanties et des politiques
+de traitement comparables.
+
+\subsection{Choix de politique selon le domaine}
+Le choix d'une politique dépend de ce que signifie une écriture pour
+l'application. Pour un compteur de consultations, deux incréments
+indépendants représentent deux événements. Un arbitrage qui conserve
+une seule valeur peut supprimer l'effet de l'autre incrément.
+Une représentation qui suit les contributions de chaque origine permet
+de les additionner après réception. Cette interprétation suppose que
+les opérations représentent effectivement des incréments et que leur
+identité soit conservée selon le modèle du type.
+
+Pour une réservation exclusive, la fusion de deux demandes en une
+seule valeur ne suffit pas à déterminer le client retenu. La règle de
+priorité peut choisir une demande, puis signaler l'autre. L'application
+doit définir ce que signifie ce signalement pour les engagements déjà
+pris envers les clients. La simulation évalue le choix final et ne
+modélise pas le coût d'une compensation éventuelle.
+
+Pour un texte libre, le moteur peut préserver les versions et laisser
+un utilisateur effectuer la fusion. Cette approche implique que les
+lecteurs sachent afficher plusieurs valeurs ou une indication de
+conflit. Une interface qui ne présente qu'une valeur masquerait une
+partie du bénéfice mesuré par le signalement.
+
+Ces exemples éclairent la portée de la sélection par clé. Un type
+technique ne suffit pas toujours à déterminer une politique. Deux
+compteurs peuvent représenter des quantités dont l'un accepte une
+valeur négative et l'autre impose une borne. Les règles qui imposent
+des invariants entre plusieurs clés dépassent également le choix
+local étudié ici. Leur respect peut demander des mécanismes
+supplémentaires et une évaluation distincte.
+
+\subsection{Conséquences pour une évaluation ultérieure}
+Une comparaison avec une politique multivaluée uniforme permettrait
+de séparer l'effet du signalement de celui de la sélection des
+fusions. Un protocole possible conserverait les mêmes graines, les mêmes
+opérations et la même interface de lecture pour les deux variantes.
+Il exposerait les versions concurrentes selon la même règle de rétention.
+On mesurerait par écriture les versions encore accessibles à la fin,
+puis séparément les versions signalées au moins une fois. Le coût de
+traitement par l'application serait enregistré dans une phase supplémentaire.
+Cette comparaison reste à réaliser.
+
+Une seconde comparaison pourrait garder les mêmes types de
+clés et modifier la distribution des accès. Les mesures rapportées
+par écriture aideraient alors à identifier les effets du changement
+de charge, tandis que les mesures par livraison décriraient le travail
+supplémentaire des répliques.
+
+Une validation sur réseau physique avec stockage persistant permettrait de mesurer la
+latence de bout en bout, le débit soutenu et les files d'attente
+réelles. Une expérience de partition avec arrêt des écritures au
+rétablissement isolerait le temps nécessaire à la livraison des
+messages retenus. Il serait également utile de mesurer le volume
+des versions présentées à l'application et le temps nécessaire à
+leur traitement. Ces mesures répondraient aux limites identifiées
+dans le protocole actuel.
+
+\subsection{Menaces à la validité}
+La charge est synthétique. Le paramètre de Zipf et les proportions
+de types déterminent la fréquence des conflits et l'intérêt des branches.
+Une application réelle peut présenter des accès corrélés, des
+changements de schéma ou des règles plus coûteuses. Les résultats
+changent aussi lorsque les clés les plus sollicitées reçoivent un autre
+type lors d'une répétition.
+
+Le modèle de service utilise des valeurs calibrées et fixes. Il ne
+reproduit pas la contention mémoire, les effets de cache ou la
+persistance. La latence est imposée par le modèle réseau. Les mesures
+de convergence et d'occupation ne doivent donc pas être interprétées
+comme des mesures de production.
+
+Cinq répétitions donnent une indication de variabilité limitée.
+Les intervalles de confiance résument la dispersion entre répétitions
+selon le calcul employé. Ils ne couvrent pas les biais du modèle.
+Une étude de sensibilité devrait faire varier les décalages d'horloge,
+la distribution des accès et les proportions de clés de chaque type.
+
+Enfin, le simulateur connaît la filiation des écritures et peut
+classer leur devenir. Cette information n'est pas nécessairement
+disponible dans un système exploité. Le signalement d'une version
+ne prouve pas que l'utilisateur a résolu le conflit. Les coûts et
+délais de ce traitement restent hors de la mesure.
+
+\section{Conclusion}
+Une sélection par clé permet de combiner des règles applicatives,
+des types fusionnables, l'information causale et un arbitrage temporel.
+Dans la campagne de référence, aucune perte silencieuse
+n'est comptée pour le mode hybride. Il y parvient notamment
+en signalant des versions à l'application. La sélection ajoute un coût
+CPU et la taille des métadonnées augmente avec le nombre de répliques.
+
+Les résultats principaux proviennent de simulations et restent liés aux
+politiques déclarées. Une campagne complémentaire sur trois processus
+locaux a observé la convergence dans les 12 exécutions étudiées. Elle
+utilise des files locales et un ordonnanceur de délais synthétiques.
+Elle ne mesure donc pas les performances d'un déploiement sur réseau
+physique. Une suite utile consiste à comparer des politiques d'exposition
+identiques, à mesurer le coût du traitement applicatif des versions
+signalées et à étudier des règles métiers plus complexes.
+
+\begin{thebibliography}{99}
+
+\bibitem{almeida2018delta}
+P.~S. Almeida, A.~Shoker et C.~Baquero.
+\newblock Delta State Replicated Data Types.
+\newblock \textit{Journal of Parallel and Distributed Computing}, 111:162--173, 2018.
+
+\bibitem{charronbost1991concerning}
+B.~Charron-Bost.
+\newblock Concerning the Size of Logical Clocks in Distributed Systems.
+\newblock \textit{Information Processing Letters}, 39(1):11--16, 1991.
+
+\bibitem{decandia2007dynamo}
+G.~DeCandia, D.~Hastorun, M.~Jampani \textit{et al.}
+\newblock Dynamo: Amazon's Highly Available Key-value Store.
+\newblock Dans \textit{Proceedings of the 21st ACM Symposium on Operating Systems Principles (SOSP)}, pages 205--220, 2007.
+
+\bibitem{ellis1989concurrency}
+C.~A. Ellis et S.~J. Gibbs.
+\newblock Concurrency Control in Groupware Systems.
+\newblock Dans \textit{Proceedings of the ACM SIGMOD International Conference on Management of Data}, pages 399--407, 1989.
+
+\bibitem{fidge1988timestamps}
+C.~J. Fidge.
+\newblock Timestamps in Message-Passing Systems That Preserve the Partial Ordering.
+\newblock Dans \textit{Proceedings of the 11th Australian Computer Science Conference}, pages 56--66, 1988.
+
+\bibitem{kleppmann2017json}
+M.~Kleppmann et A.~R. Beresford.
+\newblock A Conflict-Free Replicated JSON Datatype.
+\newblock \textit{IEEE Transactions on Parallel and Distributed Systems}, 28(10):2733--2746, 2017.
+
+\bibitem{kulkarni2014logical}
+S.~S. Kulkarni, M.~Demirbas, D.~Madeppa, B.~Avva et M.~Leone.
+\newblock Logical Physical Clocks and Consistent Snapshotting in Globally Distributed Databases.
+\newblock Dans \textit{Principles of Distributed Systems (OPODIS)}, LNCS 8878, pages 17--32, 2014.
+
+\bibitem{lamport1978time}
+L.~Lamport.
+\newblock Time, Clocks, and the Ordering of Events in a Distributed System.
+\newblock \textit{Communications of the ACM}, 21(7):558--565, 1978.
+
+\bibitem{mattern1989virtual}
+F.~Mattern.
+\newblock Virtual Time and Global States of Distributed Systems.
+\newblock Dans \textit{Parallel and Distributed Algorithms}, pages 215--226. North-Holland, 1989.
+
+\bibitem{saito2005optimistic}
+Y.~Saito et M.~Shapiro.
+\newblock Optimistic Replication.
+\newblock \textit{ACM Computing Surveys}, 37(1):42--81, 2005.
+
+\bibitem{shapiro2011comprehensive}
+M.~Shapiro, N.~Preguiça, C.~Baquero et M.~Zawirski.
+\newblock A Comprehensive Study of Convergent and Commutative Replicated Data Types.
+\newblock Rapport de recherche RR-7506, INRIA, 2011.
+
+\bibitem{shapiro2011crdt}
+M.~Shapiro, N.~Preguiça, C.~Baquero et M.~Zawirski.
+\newblock Conflict-Free Replicated Data Types.
+\newblock Dans \textit{Proceedings of the 13th International Symposium on Stabilization, Safety, and Security of Distributed Systems (SSS)}, LNCS 6976, pages 386--400. Springer, 2011.
+
+\bibitem{sun1998operational}
+C.~Sun et C.~Ellis.
+\newblock Operational Transformation in Real-Time Group Editors: Issues, Algorithms, and Achievements.
+\newblock Dans \textit{Proceedings of the ACM Conference on Computer Supported Cooperative Work (CSCW)}, pages 59--68, 1998.
+
+\bibitem{terry1995managing}
+D.~B. Terry, M.~M. Theimer, K.~Petersen, A.~J. Demers, M.~J. Spreitzer et C.~H. Hauser.
+\newblock Managing Update Conflicts in Bayou, a Weakly Connected Replicated Storage System.
+\newblock Dans \textit{Proceedings of the 15th ACM Symposium on Operating Systems Principles (SOSP)}, pages 172--182, 1995.
+
+\bibitem{bailis2015coord}
+P.~Bailis, A.~Fekete, M.~J. Franklin, A.~Ghodsi, J.~M. Hellerstein
+et I.~Stoica.
+\newblock Coordination Avoidance in Database Systems.
+\newblock \textit{Proceedings of the VLDB Endowment}, 8(3):185--196, 2015.
+\newblock \url{https://doi.org/10.14778/2735508.2735509}.
+
+\bibitem{balegas2015indigo}
+V.~Balegas, S.~Duarte, C.~Ferreira, R.~Rodrigues, N.~Preguiça,
+M.~Najafzadeh et M.~Shapiro.
+\newblock Putting Consistency Back into Eventual Consistency.
+\newblock \textit{Proceedings of EuroSys}, 2015.
+\newblock \url{https://doi.org/10.1145/2741948.2741972}.
+
+\bibitem{li2012redblue}
+C.~Li, D.~Porto, A.~Clement, J.~Gehrke, N.~Preguiça et R.~Rodrigues.
+\newblock Making Geo-Replicated Systems Fast as Possible, Consistent when Necessary.
+\newblock \textit{Proceedings of OSDI}, pages 265--278, 2012.
+\newblock \url{https://www.usenix.org/conference/osdi12/technical-sessions/presentation/li}.
+
+\end{thebibliography}
+\end{document}
