@@ -67,6 +67,12 @@ Dans cet exemple, trois nœuds vendent chacun cinq articles sur un stock
 initial de 20. Les modes CRDT et hybride retrouvent le stock attendu de 5 ;
 les modes LWW et horloges vectorielles affichent 15.
 
+![Fenêtre de l'interface avec la partition activée](prototype/assets/capture-interface-partition.png)
+
+Même scénario avec la case « Partition : isoler le nœud 0 » cochée. Les
+stocks finaux sont les mêmes que sans partition. Le nombre de conflits
+comptés passe de 28 à 16.
+
 ### Tests
 
     cd prototype
