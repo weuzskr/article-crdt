@@ -38,6 +38,7 @@ déclarées pour les clés.
 | `main_avant_revision.tex`, `main_avant_revision.pdf` | Version longue antérieure à la révision |
 | `plan.tex`, `mail_encadreur.md` | Documents de travail |
 | `prototype/` | Simulateur, expériences, résultats et tests |
+| `prototype.zip` | Archive du dossier `prototype/`, sans environnement virtuel ni caches |
 
 ## Compiler l'article
 

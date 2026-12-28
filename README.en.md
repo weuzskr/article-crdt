@@ -39,6 +39,7 @@ declared for the keys.
 | `main_avant_revision.tex`, `main_avant_revision.pdf` | Longer version that predates the revision |
 | `plan.tex`, `mail_encadreur.md` | Working documents |
 | `prototype/` | Simulator, experiments, results and tests |
+| `prototype.zip` | Archive of the `prototype/` folder, without virtual environment or caches |
 
 ## Compiling the article
 

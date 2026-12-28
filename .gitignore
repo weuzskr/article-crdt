@@ -15,9 +15,6 @@
 # Sortie brute de pdflatex ; la version suivie porte le titre de l'article
 /main.pdf
 
-# Archive locale du prototype
-/prototype.zip
-
 # Dossier de transfert de fichiers
 /echange/
 
