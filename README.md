@@ -61,6 +61,12 @@ nœuds. Elle compare le stock final de chaque réplique au stock attendu, pour
 un mode de résolution ou pour les quatre, avec ou sans partition réseau.
 Elle utilise Tkinter, fourni avec Python sous Windows.
 
+![Fenêtre de l'interface après une simulation des quatre modes à trois nœuds](prototype/assets/capture-interface.png)
+
+Dans cet exemple, trois nœuds vendent chacun cinq articles sur un stock
+initial de 20. Les modes CRDT et hybride retrouvent le stock attendu de 5 ;
+les modes LWW et horloges vectorielles affichent 15.
+
 ### Tests
 
     cd prototype
