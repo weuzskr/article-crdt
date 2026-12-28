@@ -44,6 +44,31 @@ Le prototype n'utilise que la bibliothèque standard de Python (3.10 ou plus
 récent). Seul `pytest` est nécessaire pour exécuter les tests. Sa structure
 est décrite dans `prototype/README.md`.
 
+<<<<<<< HEAD
+=======
+### Interface graphique
+
+    cd prototype
+    python interface.py
+
+La fenêtre simule des ventes concurrentes d'un même article sur plusieurs
+nœuds. Elle compare le stock final de chaque réplique au stock attendu, pour
+un mode de résolution ou pour les quatre, avec ou sans partition réseau.
+Elle utilise Tkinter, fourni avec Python sous Windows.
+
+![Fenêtre de l'interface après une simulation des quatre modes à trois nœuds](prototype/assets/capture-interface.png)
+
+Dans cet exemple, trois nœuds vendent chacun cinq articles sur un stock
+initial de 20. Les modes CRDT et hybride retrouvent le stock attendu de 5 ;
+les modes LWW et horloges vectorielles affichent 15.
+
+![Fenêtre de l'interface avec la partition activée](prototype/assets/capture-interface-partition.png)
+
+Même scénario avec la case « Partition : isoler le nœud 0 » cochée. Les
+stocks finaux sont les mêmes que sans partition. Le nombre de conflits
+comptés passe de 28 à 16.
+
+>>>>>>> ac133fbe570b7bf1a74f677fdcb14a278e5e9385
 ### Tests
 
     cd prototype
