@@ -58,7 +58,9 @@ Depuis CMD, exécuter les lignes séparément.
 La fenêtre permet de choisir le nombre de nœuds, le nombre de ventes,
 la graine et le mode de résolution. Une partition temporaire peut être
 simulée. Les résultats affichent le stock de chaque réplique et le stock
-attendu. L'interface utilise Tkinter, inclus dans les installations
+attendu, sous la forme d'un graphique et d'un tableau qui indique pour
+chaque mode si le stock est exact, décalé ou divergent entre répliques.
+La touche Entrée lance la simulation. L'interface utilise Tkinter, inclus dans les installations
 standard de Python pour Windows. Si Python n'est pas reconnu, essayer
 py interface.py.
 
