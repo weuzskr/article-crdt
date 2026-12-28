@@ -1,0 +1,29 @@
+# Fichiers auxiliaires produits par la compilation LaTeX
+/*.aux
+/*.log
+/*.out
+/*.toc
+/*.fls
+/*.fdb_latexmk
+/*.synctex.gz
+/*.bbl
+/*.blg
+
+# Sortie brute de pdflatex ; la version suivie porte le titre de l'article
+/main.pdf
+
+# Dossier de transfert de fichiers
+/echange/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Fichiers créés par le système ou les éditeurs
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
