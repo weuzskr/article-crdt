@@ -4,6 +4,8 @@
   <img src="logo/edmi.jpeg" alt="École doctorale Mathématiques et Informatique (EDMI)" height="110">
 </p>
 
+<p align="center"><b>Français</b> · <a href="README.en.md">English</a></p>
+
 # Framework de réplication multi-maître avec stratégie hybride de résolution de conflits
 
 Version française de l'article d'Ousmane Sankhare, accompagnée du prototype
