@@ -32,6 +32,7 @@ déclarées pour les clés.
 | `main.tex` | Source de l'article |
 | `Framework de réplication multi-maître avec stratégie hybride de résolution de conflits.pdf` | Article compilé |
 | `logo/` | Logos de l'UCAD et de l'EDMI |
+| `arima/` | Même article au format de la revue ARIMA (`article-arima.tex`, `article-arima.pdf`, classe et logos de la revue) |
 | `rapport_verification.md` | Vérification scientifique : cohérence entre l'article et le code, campagnes, tests, limites des garanties, références consultées |
 | `correction article.txt` | Décision et avis reçus pour la soumission précédente |
 | `main_avant_revision.tex`, `main_avant_revision.pdf` | Version longue antérieure à la révision |

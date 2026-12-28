@@ -33,6 +33,7 @@ declared for the keys.
 | `main.tex` | Source of the article |
 | `Framework de réplication multi-maître avec stratégie hybride de résolution de conflits.pdf` | Compiled article |
 | `logo/` | UCAD and EDMI logos |
+| `arima/` | Same article in the ARIMA journal format (`article-arima.tex`, `article-arima.pdf`, journal class and logos) |
 | `rapport_verification.md` | Scientific verification: consistency between the article and the code, campaigns, tests, limits of the guarantees, references consulted |
 | `correction article.txt` | Decision and review received for the previous submission |
 | `main_avant_revision.tex`, `main_avant_revision.pdf` | Longer version that predates the revision |

@@ -52,7 +52,7 @@ détection de fin, ainsi qu'une politique de rétention des journaux.
 
 Depuis CMD, exécuter les lignes séparément.
 
-    cd /d "C:\Users\Sankh\Downloads\correction article\version_francaise\prototype"
+    cd prototype
     python interface.py
 
 La fenêtre permet de choisir le nombre de nœuds, le nombre de ventes,
