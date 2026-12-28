@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="logo/ucad.jpeg" alt="Université Cheikh Anta Diop de Dakar" height="110">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="logo/edmi.jpeg" alt="École doctorale Mathématiques et Informatique (EDMI)" height="110">
+</p>
+
 # Framework de réplication multi-maître avec stratégie hybride de résolution de conflits
 
 Version française de l'article d'Ousmane Sankhare, accompagnée du prototype
@@ -22,8 +28,8 @@ déclarées pour les clés.
 | Chemin | Contenu |
 |---|---|
 | `main.tex` | Source de l'article |
-| `main.pdf` | Article compilé |
-| `logo/` | Logo utilisé par l'article |
+| `Framework de réplication multi-maître avec stratégie hybride de résolution de conflits.pdf` | Article compilé |
+| `logo/` | Logos de l'UCAD et de l'EDMI |
 | `rapport_verification.md` | Vérification scientifique : cohérence entre l'article et le code, campagnes, tests, limites des garanties, références consultées |
 | `correction article.txt` | Décision et avis reçus pour la soumission précédente |
 | `main_avant_revision.tex`, `main_avant_revision.pdf` | Version longue antérieure à la révision |
@@ -36,7 +42,8 @@ déclarées pour les clés.
     pdflatex main.tex
 
 La bibliographie est incluse dans `main.tex`. Deux passes suffisent pour
-résoudre les références croisées.
+résoudre les références croisées. La compilation produit `main.pdf`, que le
+dépôt ignore ; le PDF suivi est une copie renommée avec le titre de l'article.
 
 ## Prototype
 
@@ -44,8 +51,6 @@ Le prototype n'utilise que la bibliothèque standard de Python (3.10 ou plus
 récent). Seul `pytest` est nécessaire pour exécuter les tests. Sa structure
 est décrite dans `prototype/README.md`.
 
-<<<<<<< HEAD
-=======
 ### Interface graphique
 
     cd prototype
@@ -64,11 +69,12 @@ les modes LWW et horloges vectorielles affichent 15.
 
 ![Fenêtre de l'interface avec la partition activée](prototype/assets/capture-interface-partition.png)
 
-Même scénario avec la case « Partition : isoler le nœud 0 » cochée. Les
-stocks finaux sont les mêmes que sans partition. Le nombre de conflits
-comptés passe de 28 à 16.
+Ici, huit nœuds vendent chacun vingt articles sur un stock initial de 165,
+avec la case « Partition : isoler le nœud 0 » cochée. Les modes CRDT et
+hybride retrouvent le stock attendu de 5 sur les huit nœuds ; les modes LWW
+et horloges vectorielles affichent 145. Sans partition, les stocks finaux
+sont les mêmes.
 
->>>>>>> ac133fbe570b7bf1a74f677fdcb14a278e5e9385
 ### Tests
 
     cd prototype
