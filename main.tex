@@ -14,9 +14,40 @@
 \usepackage{hyperref}
 \hypersetup{hidelinks,pdftitle={Framework de réplication multi-maître avec stratégie hybride de résolution de conflits},pdfauthor={Ousmane Sankhare}}
 \setlength{\emergencystretch}{2em}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\fancyfoot[L]{\small Université Cheikh Anta Diop de Dakar}
+\fancyfoot[R]{\small EDMI -- Décembre 2026}
+\renewcommand{\headrulewidth}{0pt}
+\makeatletter
+\def\maketitle{%
+  \begin{titlepage}
+    \centering
+    \IfFileExists{logo/ucad.jpeg}{%
+      \includegraphics[width=0.42\textwidth]{logo/ucad.jpeg}\\[0.6cm]
+    }{}
+    {\large \textbf{UNIVERSITÉ CHEIKH ANTA DIOP DE DAKAR}}\\[0.2cm]
+    {\large \textbf{ÉCOLE DOCTORALE MATHÉMATIQUES ET INFORMATIQUE (EDMI)}}\\[0.2cm]
+    \rule{0.8\textwidth}{0.5pt}\\[0.5cm]
+    {\Large \textbf{ARTICLE SCIENTIFIQUE}}\\[1cm]
+    {\LARGE \textbf{\@title}\par}
+    \vspace{1cm}
+    {\Large \textbf{\@author}}\\[0.2cm]
+    {\large \@date}
+    \vfill
+    \begin{minipage}{0.85\textwidth}
+    \small
+    \textit{L'École Doctorale Mathématique et Informatique (EDMI) est un organe de l'Université Cheikh Anta Diop de Dakar qui a pour mission de former des docteurs en Mathématiques, en Informatique et dans les domaines connexes.}
+    \end{minipage}
+  \end{titlepage}
+}
+\makeatother
 \title{Framework de réplication multi-maître avec stratégie hybride de résolution de conflits}
 \author{Ousmane Sankhare}
-\date{}
+\date{Décembre 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -38,6 +69,31 @@ simulés et dépendent des règles déclarées pour les clés.
 \noindent\textbf{Mots-clés} : réplication optimiste, multi-maître, conflits
 concurrents, causalité, CRDT, simulation.
 \end{abstract}
+
+\begin{center}
+\begin{minipage}{0.87\textwidth}
+\small
+\noindent\textbf{Abstract.}
+Multi-master replication keeps writes available on several replicas, at the
+cost of conflicts when updates are concurrent. We study a mechanism that
+chooses a resolution method according to the properties of the data and the
+requirements of the application. It combines business rules, conflict-free
+replicated data types (CRDT), causal information and timestamps. A Python
+prototype evaluated by discrete-event simulation compares this mechanism with
+three configurations that each rely on a single dominant strategy. In the
+reference workload, the hybrid configuration shows no silent loss among the
+writes whose loss is forbidden. This result nevertheless includes divergent
+versions reported to the application and losses that are explicitly allowed.
+Selection adds a computation cost, and metadata size still varies with the
+size of the cluster. The conclusions apply to the simulated scenarios and
+depend on the rules declared for the keys.
+
+\medskip
+\noindent\textbf{Keywords:} optimistic replication, multi-master, concurrent
+conflicts, causality, CRDT, simulation.
+\end{minipage}
+\end{center}
+\clearpage
 
 \section{Introduction}
 Une base répliquée conserve plusieurs copies des données pour assurer leur
