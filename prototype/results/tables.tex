@@ -1,0 +1,73 @@
+% ---- res_loss ----
+% Colonnes : Configuration & Écritures en conflit & Perdues (silencieuses) & Perdues (tolérées) & Fusionnées & Signalées & Inversions causales
+% Base : écritures en conflit (moyenne sur les répétitions) ; pourcentages relatifs à cette base.
+LWW-pur & 15\,868 (31{,}7\,\% des écritures) & 9\,902 (62{,}4\,\%) & 0 (0{,}0\,\%) & 0 & 0 & 9\,997 \\
+\hline
+VC-pur & 15\,870 (31{,}7\,\% des écritures) & 8\,198 (51{,}7\,\%) & 0 (0{,}0\,\%) & 0 & 0 & 0 \\
+\hline
+CRDT-pur & 15\,868 (31{,}7\,\% des écritures) & 7\,356 (46{,}4\,\%) & 0 (0{,}0\,\%) & 3\,152 & 0 & 0 \\
+\hline
+\textbf{Hybride} & \textbf{15\,869 (31{,}7\,\% des écritures)} & \textbf{0 (0{,}0\,\%)} & \textbf{1\,386 (8{,}7\,\%)} & \textbf{3\,152} & \textbf{7\,483} & \textbf{0} \\
+\hline
+
+% ---- strategy_mix ----
+% Colonnes : Stratégie retenue & Résolutions & Part & Coût CPU médian
+% Base : événements de résolution sur toutes les répliques.
+Règle métier & 3\,372 & 12{,}2\,\% & 1{,}9 \(\mu\)s \\
+\hline
+CRDT & 5\,505 & 20{,}0\,\% & 8{,}9 \(\mu\)s \\
+\hline
+Horloges vectorielles & 14\,657 & 53{,}0\,\% & 2{,}2 \(\mu\)s \\
+\hline
+LWW & 4\,114 & 14{,}8\,\% & 1{,}2 \(\mu\)s \\
+\hline
+
+% ---- res_perf ----
+% Colonnes : Configuration & Coût réception sans conflit p50 (µs) & Coût résolution p50 (µs, pooled) & Occupation simulée (\%) & Convergence après la dernière écriture (ms)
+% Les latences p50/p95 en ms de l'article ne sont pas mesurables en simulation mono-processus.
+LWW-pur & 2{,}28 & 0{,}84 & 11{,}06 & 11{,}4 \(\pm\) 0{,}5 \\
+\hline
+VC-pur & 6{,}75 & 2{,}05 & 11{,}28 & 11{,}5 \(\pm\) 0{,}6 \\
+\hline
+CRDT-pur & 7{,}67 & 1{,}00 & 11{,}24 & 11{,}5 \(\pm\) 0{,}6 \\
+\hline
+\textbf{Hybride} & \textbf{7{,}73} & \textbf{2{,}20} & \textbf{11{,}37} & \textbf{11{,}5 \(\pm\) 0{,}6} \\
+\hline
+
+% ---- res_scale ----
+% Colonnes : Configuration & Métadonnées (octets/op) N=3,8,16,32 & Occupation simulée (\%) N=3,8,16,32
+% N=3 : volume complet (33 334 op/nœud) ; N=8,16,32 : 3 334 op/nœud (voir docs/plans, ruling Task 13).
+LWW-pur & 18 & 18 & 18 & --- & 11{,}1 & 26{,}1 & 50{,}5 & --- \\
+\hline
+VC-pur & 42 & 82 & 146 & --- & 11{,}3 & 27{,}1 & 53{,}1 & --- \\
+\hline
+CRDT-pur & 40 & 73 & 124 & --- & 11{,}2 & 26{,}9 & 52{,}5 & --- \\
+\hline
+\textbf{Hybride} & \textbf{40} & \textbf{53} & \textbf{80} & \textbf{---} & \textbf{11{,}4} & \textbf{27{,}5} & \textbf{54{,}1} & \textbf{---} \\
+\hline
+
+% ---- res_business ----
+% Colonnes : Configuration & Résolutions correctes & Commentaire
+LWW-pur & 49{,}1\,\% & Arbitrage temporel, indépendant du statut du client \\
+\hline
+VC-pur & 50{,}0\,\% & Arbitrage causal, indépendant du statut du client \\
+\hline
+CRDT-pur & Non applicable & Aucun CRDT n'exprime la priorité « membre fidélité » \\
+\hline
+\textbf{Hybride} & \textbf{100{,}0\,\%} & \textbf{Délégation à la règle métier enregistrée} \\
+\hline
+
+% ---- res_partition ----
+% Colonnes : Configuration & Temps de convergence après rétablissement (s) & Écritures perdues (silencieuses + tolérées) & État final
+% Convergence mesurée depuis la levée de la partition alors que la charge continue 3,3 s au-delà :
+% elle vaut « fin de charge + une livraison (≈ 12 ms) » pour toutes les configurations et ne
+% mesure pas la vitesse de réconciliation (voir docs/2026-10-18-resultats-campagne.md, S5).
+LWW-pur & 3\,345 ms \(\pm\) 0 ms & 18\,927 & Convergent \\
+\hline
+VC-pur & 3\,345 ms \(\pm\) 1 ms & 16\,542 & Convergent \\
+\hline
+CRDT-pur & 3\,345 ms \(\pm\) 1 ms & 14\,578 & Convergent \\
+\hline
+\textbf{Hybride} & \textbf{3\,345 ms \(\pm\) 1 ms} & \textbf{0 (+ 2\,939 tolérées)} & \textbf{Convergent, 12\,135 écritures signalées} \\
+\hline
+
